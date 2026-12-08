@@ -600,6 +600,7 @@ function AgendamentoFormInner() {
           observacoes,
           forma_pagamento: agendamentoAtual?.forma_pagamento ?? null,
           duracao_minutos: duracaoManual,
+          duracao_prevista_minutos: duracaoEfetiva,
           recorrencia_id: editando ? (agendamentoAtual?.recorrencia_id ?? null) : recorrenciaId,
         });
       } else {
@@ -607,6 +608,7 @@ function AgendamentoFormInner() {
           id,
           salao_id: perfil.salao_id,
           duracao_minutos: duracaoManual,
+          duracao_prevista_minutos: duracaoEfetiva,
           cliente_id: clienteSelecionado.id,
           profissional_id: profissionalFinal,
           data_hora: dataHoraIso,
@@ -650,10 +652,12 @@ function AgendamentoFormInner() {
               continue;
             }
             const novoId = crypto.randomUUID();
+            try {
             await salvarAgendamentoRepo({
               id: novoId,
               salao_id: perfil.salao_id,
               duracao_minutos: duracaoManual,
+              duracao_prevista_minutos: duracaoEfetiva,
               cliente_id: clienteSelecionado.id,
               profissional_id: profissionalFinal,
               data_hora: converterMillisParaIso(novaDataMillis),
@@ -662,6 +666,11 @@ function AgendamentoFormInner() {
               forma_pagamento: null,
               recorrencia_id: recorrenciaId,
             });
+            } catch (e) {
+              if (!String((e as { message?: string })?.message).includes("CONFLITO_AGENDA")) throw e;
+              puladas.push(new Date(novaDataMillis).toLocaleDateString("pt-BR"));
+              continue;
+            }
             await salvarItensComanda(
               novoId,
               itensComanda.map((item) => ({
@@ -690,7 +699,9 @@ function AgendamentoFormInner() {
     } catch (e) {
       // Tela desatualizada (comanda concluída/reaberta/estornada em outro lugar): recarrega do banco em vez de gravar por cima.
       if (e instanceof ErroComanda && e.etapa === "tela_desatualizada" && agendamentoId) void carregarAgendamento(agendamentoId);
-      const base = mensagemDeErro(e, "Não foi possível salvar o agendamento.");
+      const base = String((e as { message?: string })?.message).includes("CONFLITO_AGENDA")
+        ? "Esse horário acabou de ser ocupado ou bloqueado. Escolha outro."
+        : mensagemDeErro(e, "Não foi possível salvar o agendamento.");
       setMensagemErroSalvar(
         !editando && agendamentoGravadoRef.current
           ? `${base} O agendamento já foi criado; toque em Salvar de novo para completar (ele não será duplicado).`
