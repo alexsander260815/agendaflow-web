@@ -579,6 +579,9 @@ function AgendamentoFormInner() {
         }
       }
 
+      // "Salvar mesmo assim": a pessoa viu o aviso e confirmou. O banco (migration 0035) aceita a sobreposição com outros
+      // agendamentos só nesta gravação, só para o dono ou a própria profissional, e nunca por cima de bloqueio de agenda.
+      const excecaoSobreposicao = ignorarConflito ? { sobreposicao_autorizada: true } : {};
       const dataHoraMillisBase = calcularDataHoraMillis();
       const dataHoraIso = converterMillisParaIso(dataHoraMillisBase);
       const profissionalFinal = usuarioEProfissional ? perfil.id : profissionalSelecionadoId;
@@ -602,6 +605,7 @@ function AgendamentoFormInner() {
           duracao_minutos: duracaoManual,
           duracao_prevista_minutos: duracaoEfetiva,
           recorrencia_id: editando ? (agendamentoAtual?.recorrencia_id ?? null) : recorrenciaId,
+          ...excecaoSobreposicao,
         });
       } else {
         await salvarAgendamentoRepo({
@@ -616,6 +620,7 @@ function AgendamentoFormInner() {
           observacoes,
           forma_pagamento: null,
           recorrencia_id: recorrenciaId,
+          ...excecaoSobreposicao,
         });
         agendamentoGravadoRef.current = true;
       }
@@ -695,6 +700,7 @@ function AgendamentoFormInner() {
         }
       }
 
+      if (ignorarConflito) registrarAuditoria(perfil.salao_id, perfil.id, "agendar_mesmo_assim", "agendamento", id, null, { sobreposicao: true });
       voltarParaAgenda();
     } catch (e) {
       // Tela desatualizada (comanda concluída/reaberta/estornada em outro lugar): recarrega do banco em vez de gravar por cima.

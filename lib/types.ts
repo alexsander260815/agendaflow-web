@@ -118,6 +118,7 @@ export interface Agendamento {
   forma_pagamento: string | null;
   duracao_minutos: number | null; // sobrescreve a soma das durações dos serviços, quando definida
   duracao_prevista_minutos?: number | null; // quanto deve durar; o banco usa para recusar conflitos (migration 0030)
+  sobreposicao_autorizada?: boolean; // só o Web envia, ao tocar em "Salvar mesmo assim"; uso único, o banco apaga (migration 0035)
   lembrete_enviado?: boolean; // controlado pela Edge Function enviar-lembretes, não pelo app
   sinal_status?: 'NAO_APLICAVEL' | 'PENDENTE' | 'CONFIRMADO' | string;
   sinal_destino?: 'SALAO' | 'PROFISSIONAL' | string | null;
