@@ -1,5 +1,6 @@
 "use client";
 
+import { useAcesso } from "@/lib/usePode";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Copy, RefreshCw, Shield, User, Users } from "lucide-react";
@@ -22,6 +23,9 @@ export default function EquipePage() {
   const [gerando, setGerando] = useState(false);
   const [codigoGerado, setCodigoGerado] = useState<string | null>(null);
   const [limiteAtingido, setLimiteAtingido] = useState<string | null>(null);
+
+  const acessoEquipe = useAcesso("gerenciar_equipe");
+  const acessoComissao = useAcesso("editar_comissao");
 
   useEffect(() => {
     if (!perfil) return;
@@ -69,7 +73,9 @@ export default function EquipePage() {
     }
   }
 
-  if (perfil && perfil.papel !== "DONO") return <AcessoRestrito />;
+  const souDono = perfil?.papel === "DONO";
+  if (perfil && !souDono && (acessoEquipe === null || acessoComissao === null)) return null;
+  if (perfil && !souDono && !acessoEquipe && !acessoComissao) return <AcessoRestrito />;
 
   return (
     <div className="mx-auto max-w-2xl p-5 md:p-8">
@@ -78,7 +84,7 @@ export default function EquipePage() {
         <h1 className="text-2xl font-semibold tracking-tight">Equipe</h1>
       </div>
 
-      {codigoGerado ? (
+      {!souDono && !acessoEquipe ? null : codigoGerado ? (
         <div className="card-elevated mb-5 flex flex-col items-center gap-3 rounded-2xl bg-surface p-6 text-center">
           <p className="text-sm text-muted">Código gerado:</p>
           <p className="text-3xl font-bold tracking-widest text-accent">{codigoGerado}</p>
@@ -99,13 +105,13 @@ export default function EquipePage() {
         </div>
       ) : (
         <div className="mb-5 grid grid-cols-1 gap-2 sm:grid-cols-2">
-          <button
+          {souDono && <button
             onClick={() => handleGerarConvite("ADMIN")}
             disabled={gerando}
             className="card-elevated flex items-center justify-center gap-2 rounded-xl bg-surface p-4 text-sm font-medium transition-colors hover:bg-surface-alt disabled:opacity-60"
           >
             <Shield size={16} className="text-accent" /> Convidar como Admin
-          </button>
+          </button>}
           <button
             onClick={() => handleGerarConvite("PROFISSIONAL")}
             disabled={gerando}

@@ -13,3 +13,13 @@ export function usePode(chave: string): boolean {
   }, [perfil, chave]);
   return pode;
 }
+
+/** Como o usePode, mas diz quando ainda está carregando (null): para não mostrar "acesso restrito" antes da hora. */
+export function useAcesso(chave: string): boolean | null {
+  const { perfil } = useAuth();
+  const [pode, setPode] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (perfil) podeExecutar(perfil, chave).then(setPode, () => setPode(false));
+  }, [perfil, chave]);
+  return pode;
+}

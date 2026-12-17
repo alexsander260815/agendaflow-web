@@ -135,3 +135,16 @@ export async function profissionaisVisiveis(
 
   return Array.from(visiveis);
 }
+
+/** Agendas que a pessoa pode ALTERAR (null = todas). Sem configuração própria, vale o que ela vê; nunca além disso. */
+export async function profissionaisEditaveis(perfil: Perfil): Promise<string[] | null> {
+  if (perfil.papel === "DONO") return null;
+  const ve = await profissionaisVisiveis(perfil, "AGENDA");
+  const { data, error } = await supabase
+    .from("escopos_visualizacao").select("id").eq("usuario_id", perfil.id).eq("categoria", "AGENDA_EDITAR").maybeSingle();
+  if (error) throw error;
+  if (!data) return ve;
+  const edita = await profissionaisVisiveis(perfil, "AGENDA_EDITAR");
+  if (edita === null) return ve;
+  return ve === null ? edita : edita.filter((id) => ve.includes(id));
+}

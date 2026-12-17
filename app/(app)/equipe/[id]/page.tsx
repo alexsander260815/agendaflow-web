@@ -1,6 +1,7 @@
 "use client";
 
-import { consultarReabertura, definirReabertura } from "@/lib/repositories/reaberturaRepository";
+import { EdicaoDaAgenda, PermissoesDaPessoa } from "@/components/PermissoesDaPessoa";
+import { useAcesso } from "@/lib/usePode";
 import { mensagemDeGravacao } from "@/lib/falhaGravacao";
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
@@ -49,11 +50,12 @@ export default function GerenciarPermissoesPage() {
   const [financeiroVeDono, setFinanceiroVeDono] = useState(false);
   const [permissoesIndividuais, setPermissoesIndividuais] = useState<PermissaoVisualizacao[]>([]);
   const [atendeClientes, setAtendeClientes] = useState(false);
-  const [podeReabrir, setPodeReabrir] = useState<boolean | null>(null);
-  useEffect(() => { consultarReabertura(pessoaId).then(setPodeReabrir).catch(() => setPodeReabrir(null)); }, [pessoaId]);
-  async function handleAlternarReabertura(valor: boolean) {
-    try { await definirReabertura(pessoaId, valor); setPodeReabrir(valor); }
-    catch (e) { window.alert(mensagemDeGravacao(e)); }
+  const acessoEquipe = useAcesso("gerenciar_equipe");
+  const acessoComissao = useAcesso("editar_comissao");
+  // Gravação recusada pelo servidor aparece para a pessoa: nada de parecer salvo.
+  async function tentar(acao: () => Promise<unknown>) {
+    try { await acao(); }
+    catch (e) { window.alert(mensagemDeGravacao(e)); await carregar(); }
   }
   const [comissao, setComissao] = useState("");
   const [horarios, setHorarios] = useState<HorarioFuncionamento[]>([]);
@@ -201,7 +203,7 @@ export default function GerenciarPermissoesPage() {
 
   async function handleAlternarAtendeClientes(valor: boolean) {
     setAtendeClientes(valor);
-    await definirAtendeClientes(pessoaId, valor);
+    await tentar(() => definirAtendeClientes(pessoaId, valor));
   }
 
   async function handleAdicionarHorario(dias: number[], abertura: string, fechamento: string) {
@@ -233,7 +235,10 @@ export default function GerenciarPermissoesPage() {
     router.push("/equipe");
   }
 
-  if (perfil && perfil.papel !== "DONO") return <AcessoRestrito />;
+  const souDono = perfil?.papel === "DONO";
+  if (perfil && !souDono && (acessoEquipe === null || acessoComissao === null)) return null;
+  if (perfil && !souDono && !acessoEquipe && !acessoComissao) return <AcessoRestrito />;
+  const administraEquipe = souDono || acessoEquipe === true;
 
   if (carregando) {
     return (
@@ -259,15 +264,18 @@ export default function GerenciarPermissoesPage() {
           <p className="text-xl font-semibold">{pessoa.nome}</p>
           <p className="text-sm text-muted">{pessoa.papel}</p>
         </div>
+        {administraEquipe && (
         <button
           onClick={() => setMostrarExclusao(true)}
           className="rounded-lg p-2 text-muted transition-colors hover:bg-danger/10 hover:text-danger"
         >
           <Trash2 size={18} />
         </button>
+        )}
       </div>
 
       <div className="flex flex-col gap-4">
+        {souDono && (<>
         {/* Papel */}
         {papeis.length > 0 && (
           <div className="card-elevated rounded-2xl bg-surface p-4">
@@ -378,6 +386,11 @@ export default function GerenciarPermissoesPage() {
           </label>
         </div>
 
+        <EdicaoDaAgenda salaoId={perfil.salao_id} perfilId={pessoaId} outros={outrasPessoas} />
+        <PermissoesDaPessoa perfilId={pessoaId} versao={pessoa.papel_id ?? ""} />
+        </>)}
+
+        {administraEquipe && (<>
         {/* Atende clientes */}
         <div className="card-elevated flex items-center justify-between gap-4 rounded-2xl bg-surface p-4">
           <div>
@@ -386,16 +399,6 @@ export default function GerenciarPermissoesPage() {
           </div>
           <Toggle valor={atendeClientes} onMudar={handleAlternarAtendeClientes} />
         </div>
-
-        {podeReabrir !== null && (
-          <div className="card-elevated flex items-center justify-between gap-4 rounded-2xl bg-surface p-4">
-            <div>
-              <p className="text-sm font-medium">Reabrir atendimentos concluídos</p>
-              <p className="mt-0.5 text-xs text-muted">Exige motivo e fica registrado.</p>
-            </div>
-            <Toggle valor={podeReabrir} onMudar={handleAlternarReabertura} />
-          </div>
-        )}
 
         {/* Horário de trabalho */}
         <div className="card-elevated rounded-2xl bg-surface p-4">
@@ -409,13 +412,14 @@ export default function GerenciarPermissoesPage() {
           </p>
           <HorariosFuncionamento
             horarios={horarios}
-            onAdicionar={handleAdicionarHorario}
-            onRemover={handleRemoverHorario}
+            onAdicionar={(d, a, f) => tentar(() => handleAdicionarHorario(d, a, f))}
+            onRemover={(h) => tentar(() => handleRemoverHorario(h))}
             textoVazio="Nenhum horário específico — usa o do salão."
           />
         </div>
+        </>)}
 
-        {/* Comissão */}
+        {(souDono || acessoComissao) && (
         <div className="card-elevated rounded-2xl bg-surface p-4">
           <div className="mb-2 flex items-center gap-2">
             <Percent size={16} className="text-accent" />
@@ -429,13 +433,14 @@ export default function GerenciarPermissoesPage() {
             />
             <span className="text-sm text-muted">%</span>
             <button
-              onClick={handleSalvarComissao}
+              onClick={() => tentar(handleSalvarComissao)}
               className="ml-auto rounded-lg bg-accent px-3 py-2 text-sm font-medium text-accent-foreground transition-opacity hover:opacity-90"
             >
               Salvar
             </button>
           </div>
         </div>
+        )}
       </div>
 
       {mostrarExclusao && (
@@ -447,7 +452,7 @@ export default function GerenciarPermissoesPage() {
               <button onClick={() => setMostrarExclusao(false)} className="rounded-lg px-4 py-2 text-sm text-muted transition-colors hover:bg-surface-alt">
                 Cancelar
               </button>
-              <button onClick={handleRemover} className="rounded-lg bg-danger px-4 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90">
+              <button onClick={() => tentar(handleRemover)} className="rounded-lg bg-danger px-4 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90">
                 Remover
               </button>
             </div>

@@ -24,6 +24,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { profissionaisEditaveis } from "@/lib/authorization";
 import { HistoricoDoAtendimento, PedirMotivo } from "@/components/ReaberturaDoAtendimento";
 import { excluirConcluido, reabrirConcluido } from "@/lib/repositories/reaberturaRepository";
 import { mensagemDeGravacao } from "@/lib/falhaGravacao";
@@ -43,9 +44,8 @@ import {
   listarServicos,
   listarEquipe,
   listarClientePacotesPorCliente,
-  buscarClientePacote,
-  atualizarQuantidadeClientePacote,
-  marcarComoDescontado,
+  descontarSessaoDoItem,
+  movimentarConsumo,
   confirmarSinal,
   gerarCobrancaSinal,
   buscarMeuSalao,
@@ -119,6 +119,11 @@ function AgendamentoFormInner() {
   const usuarioEProfissional = perfil?.papel === "PROFISSIONAL";
   const podeEditarFinanceiro = usePode("editar_financeiro");
   const podeReabrir = usePode("reabrir_atendimento");
+  const podeAlterarPreco = usePode("alterar_precos");
+  const podeDesconto = usePode("conceder_desconto");
+  const podePrecoColegas = usePode("alterar_precos_colegas");
+  const [editaveis, setEditaveis] = useState<string[] | null>([]);
+  useEffect(() => { if (perfil) profissionaisEditaveis(perfil).then(setEditaveis, () => setEditaveis([perfil.id])); }, [perfil]);
   const [pedirMotivo, setPedirMotivo] = useState<"REABRIR" | "EXCLUIR" | null>(null);
 
   const [clientes, setClientes] = useState<Cliente[]>([]);
@@ -778,17 +783,19 @@ function AgendamentoFormInner() {
       const itens = await listarItensPorAgendamento(agendamentoId);
       try {
         for (const item of itens) {
-          if (item.cliente_pacote_id && !item.pacote_descontado) {
-            const pacote = await buscarClientePacote(item.cliente_pacote_id);
-            if (pacote && pacote.quantidade_restante > 0) {
-              await atualizarQuantidadeClientePacote(item.cliente_pacote_id, pacote.quantidade_restante - 1);
-              await marcarComoDescontado(item.id);
-            }
-          }
+          if (item.cliente_pacote_id && !item.pacote_descontado) await descontarSessaoDoItem(item.id, item.cliente_pacote_id);
         }
       } catch (e) {
         throw new Error(
           `O atendimento foi concluído e o estoque baixado, mas não foi possível descontar a sessão do pacote: ${mensagemDeErro(e)}. Toque em concluir de novo para tentar só o desconto do pacote.`
+        );
+      }
+
+      try {
+        await movimentarConsumo(agendamentoId, true);
+      } catch (e) {
+        throw new Error(
+          `O atendimento foi concluído, mas não foi possível baixar o consumo de produtos: ${mensagemDeErro(e)}. Toque em concluir de novo.`
         );
       }
 
@@ -851,6 +858,10 @@ function AgendamentoFormInner() {
     const atual = await buscarAgendamento(agendamentoId);
     if (!atual) throw new Error("Atendimento não encontrado (talvez já tenha sido excluído). Nada foi alterado.");
     await atualizarAgendamento(agendamentoId, { ...atual, status: novoStatus });
+    // Consumo de um atendimento que não vai acontecer volta ao estoque (repetir não devolve em dobro).
+    if ((novoStatus === "CANCELADO" || novoStatus === "FALTOU") && agendamentoAtual?.estoque_auto_descontado) {
+      await movimentarConsumo(agendamentoId, false);
+    }
   }
 
   // Se o estorno já foi feito mas o passo seguinte falhou, o usuário precisa saber (e que tentar de novo não devolve em dobro).
@@ -1014,6 +1025,12 @@ function AgendamentoFormInner() {
   }
 
   const podeSalvar = clienteSelecionado !== null && itensComanda.length > 0 && comandaCarregada;
+  const donoDaAgenda = agendamentoAtual?.profissional_id ?? null;
+  // Reabrir tem permissão própria: não fica preso à agenda que a pessoa edita.
+  const somenteLeitura = !!donoDaAgenda && editaveis !== null && !editaveis.includes(donoDaAgenda)
+    && !(podeReabrir && (agendamentoAtual?.status === "CONCLUIDO" || !!agendamentoAtual?.reaberto_em));
+  const profissionalDoPreco = donoDaAgenda ?? profissionalSelecionadoId;
+  const podeMudarPreco = (podeAlterarPreco || podeDesconto) && (!profissionalDoPreco || profissionalDoPreco === perfil?.id || podePrecoColegas);
   const profissionalSelecionado = equipe.find((profissional) => profissional.id === profissionalSelecionadoId) ?? null;
 
   return (
@@ -1027,7 +1044,12 @@ function AgendamentoFormInner() {
       <AvisoRascunho rascunho={rascunho} />
 
       {/* Enquanto o atendimento não chega do servidor, nada é editável: o que fosse digitado seria sobrescrito. */}
-      <div className="flex flex-col gap-5" inert={editando && !agendamentoAtual}>
+      {somenteLeitura && (
+        <p className="mb-4 rounded-lg bg-warning/10 px-3 py-2 text-sm text-warning">
+          Você pode ver esta agenda, mas não alterar os atendimentos deste profissional.
+        </p>
+      )}
+      <div className="flex flex-col gap-5" inert={(editando && !agendamentoAtual) || somenteLeitura}>
         <button
           onClick={() => setMostrarSeletorCliente(true)}
           className={`card-elevated flex items-center gap-4 rounded-2xl border border-border-subtle bg-surface p-5 text-left transition-colors hover:border-accent/50 ${clienteSelecionado ? "" : "text-muted"}`}
@@ -1037,7 +1059,7 @@ function AgendamentoFormInner() {
           <ChevronRight size={20} className="text-accent" />
         </button>
 
-        {!usuarioEProfissional && (
+        {(!usuarioEProfissional || editaveis === null || editaveis.length > 1) && (
           <div className="card-elevated flex items-center gap-4 rounded-2xl border border-border-subtle bg-surface p-5">
             {profissionalSelecionado ? <Avatar nome={profissionalSelecionado.nome} fotoUrl={profissionalSelecionado.foto_url} shape="square" className="h-12 w-12 rounded-2xl" /> : <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-accent/10 text-accent"><Users size={22} /></div>}
             <div className="min-w-0 flex-1">
@@ -1050,7 +1072,7 @@ function AgendamentoFormInner() {
                 <option value="" className="bg-surface">
                   Não atribuído
                 </option>
-                {equipe.map((p) => (
+                {equipe.filter((p) => editaveis === null || editaveis.includes(p.id) || p.id === profissionalSelecionadoId).map((p) => (
                   <option key={p.id} value={p.id} className="bg-surface">
                     {p.nome}
                   </option>
@@ -1207,7 +1229,10 @@ function AgendamentoFormInner() {
                         <Check size={13} />
                       </button>
                     </div>
-                  ) : (
+                  ) :
+                    !podeMudarPreco ? (
+                      <p className="mt-0.5 text-xs text-muted">{formatarMoeda(item.precoCobrado)}</p>
+                    ) : (
                     <button
                       onClick={() => {
                         setIndiceEditandoPreco(index);
@@ -1218,7 +1243,8 @@ function AgendamentoFormInner() {
                       {formatarMoeda(item.precoCobrado)}
                       <Pencil size={11} />
                     </button>
-                  )}
+                    )
+                  }
                 </div>
                 <button
                   onClick={() => removerServico(index)}

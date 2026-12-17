@@ -13,17 +13,20 @@ export async function buscarPerfil(id: string): Promise<Perfil | null> {
 }
 
 export async function definirAtendeClientes(perfilId: string, valor: boolean): Promise<void> {
-  const { error } = await supabase.from("perfis").update({ atende_clientes: valor }).eq("id", perfilId);
+  const { data, error } = await supabase.from("perfis").update({ atende_clientes: valor }).eq("id", perfilId).select("id");
+  if (!error && !data?.length) throw new Error("Sem permissão para alterar esta pessoa. Nada foi alterado.");
   if (error) throw error;
 }
 
 export async function definirComissaoPercentual(perfilId: string, percentual: number): Promise<void> {
-  const { error } = await supabase.from("perfis").update({ comissao_percentual: percentual }).eq("id", perfilId);
+  const { data, error } = await supabase.from("perfis").update({ comissao_percentual: percentual }).eq("id", perfilId).select("id");
+  if (!error && !data?.length) throw new Error("Sem permissão para alterar esta pessoa. Nada foi alterado.");
   if (error) throw error;
 }
 
 export async function removerDaEquipe(perfilId: string): Promise<void> {
-  const { error } = await supabase.from("perfis").delete().eq("id", perfilId);
+  const { data, error } = await supabase.from("perfis").delete().eq("id", perfilId).select("id");
+  if (!error && !data?.length) throw new Error("Sem permissão para alterar esta pessoa. Nada foi alterado.");
   if (error) throw error;
 }
 

@@ -48,7 +48,7 @@ export interface PerfilPermissaoExcecao {
   concedida: boolean;
 }
 
-export type CategoriaVisibilidade = "AGENDA" | "CLIENTES" | "FINANCEIRO" | "COMISSAO" | "RELATORIOS";
+export type CategoriaVisibilidade = "AGENDA" | "AGENDA_EDITAR" | "CLIENTES" | "FINANCEIRO" | "COMISSAO" | "RELATORIOS";
 
 export interface EscopoVisualizacao {
   id?: string;
@@ -114,6 +114,7 @@ export type StatusAgendamento = "AGENDADO" | "CONFIRMADO" | "CONCLUIDO" | "FALTO
 export interface Agendamento {
   /** Preenchido pelo banco enquanto um concluído está reaberto para correção (0040). */
   reaberto_em?: string | null;
+  estoque_auto_descontado?: boolean;
   id: string;
   salao_id: string;
   cliente_id: string;

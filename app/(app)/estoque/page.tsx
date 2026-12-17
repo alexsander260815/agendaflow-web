@@ -1,5 +1,6 @@
 "use client";
 
+import { useAcesso } from "@/lib/usePode";
 import AvisoRascunho from "@/components/AvisoRascunho";
 import { useApagarRascunho, useRascunho, useTemRascunho } from "@/lib/rascunho";
 import { useEffect, useState } from "react";
@@ -70,6 +71,7 @@ export default function EstoquePage() {
   const apagarRascunho = useApagarRascunho();
   useTemRascunho("produto:novo", () => setMostrarNovoProduto(true), !carregando);
 
+  const podeMovimentar = useAcesso("movimentar_estoque");
   useEffect(() => {
     if (!perfil) return;
     carregar();
@@ -158,7 +160,9 @@ export default function EstoquePage() {
 
   const produtosBaixoEstoque = produtos.filter((p) => p.saldo <= p.minimo);
 
-  if (perfil && perfil.papel !== "DONO") return <AcessoRestrito />;
+  const souDono = perfil?.papel === "DONO";
+  if (perfil && !souDono && podeMovimentar === null) return null;
+  if (perfil && !souDono && !podeMovimentar) return <AcessoRestrito />;
 
   return (
     <div className="mx-auto max-w-3xl p-5 pb-16 md:p-8">
@@ -168,7 +172,7 @@ export default function EstoquePage() {
       </div>
 
       <div className="mb-5 flex gap-1 overflow-x-auto rounded-xl bg-surface p-1">
-        {ABAS.map((a) => (
+        {ABAS.filter((a) => souDono || a === "saldo" || a === "historico").map((a) => (
           <button
             key={a}
             onClick={() => setAba(a)}

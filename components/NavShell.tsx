@@ -1,5 +1,6 @@
 "use client";
 
+import { podeExecutar } from "@/lib/authorization";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -44,6 +45,8 @@ interface NavItem {
   label: string;
   icon: React.ComponentType<{ size?: number; strokeWidth?: number; className?: string }>;
   donoOnly?: boolean;
+  /** Além do Dono, quem tiver uma destas permissões. */
+  permissoes?: string[];
   financeiroOnly?: boolean;
   badge?: number;
 }
@@ -62,8 +65,8 @@ const ITENS_GESTAO: NavItem[] = [
 ];
 
 const ITENS_OPERACOES: NavItem[] = [
-  { href: "/estoque", label: "Estoque", icon: Boxes, donoOnly: true },
-  { href: "/equipe", label: "Equipe", icon: HeartHandshake, donoOnly: true },
+  { href: "/estoque", label: "Estoque", icon: Boxes, donoOnly: true, permissoes: ["movimentar_estoque"] },
+  { href: "/equipe", label: "Equipe", icon: HeartHandshake, donoOnly: true, permissoes: ["gerenciar_equipe", "editar_comissao"] },
   { href: "/clientes", label: "Clientes", icon: Users },
   { href: "/servicos", label: "Serviços", icon: Scissors },
   { href: "/retorno-clientes", label: "Retorno de Clientes", icon: BellRing },
@@ -84,6 +87,12 @@ const ITEM_PAINEL_ADMIN: NavItem = { href: "/painel-admin", label: "Painel Admin
 
 export default function NavShell({ children }: { children: React.ReactNode }) {
   const { perfil, carregando, mostrarFinanceiro, souSuperAdmin, logout } = useAuth();
+  const [liberadas, setLiberadas] = useState<string[]>([]);
+  useEffect(() => {
+    if (!perfil) return;
+    const chaves = ["movimentar_estoque", "gerenciar_equipe", "editar_comissao"];
+    Promise.all(chaves.map((c) => podeExecutar(perfil, c))).then((r) => setLiberadas(chaves.filter((_, i) => r[i])), () => setLiberadas([]));
+  }, [perfil]);
   const pathname = usePathname();
   const router = useRouter();
   const [mostrarMais, setMostrarMais] = useState(false);
@@ -174,7 +183,7 @@ export default function NavShell({ children }: { children: React.ReactNode }) {
 
   const podeVer = (item: NavItem) => {
     if (item.href === "/financeiro" || item.href === "/relatorios" || item.financeiroOnly) return mostrarFinanceiro;
-    if (item.donoOnly) return perfil.papel === "DONO";
+    if (item.donoOnly) return perfil.papel === "DONO" || !!item.permissoes?.some((p) => liberadas.includes(p));
     return true;
   };
 

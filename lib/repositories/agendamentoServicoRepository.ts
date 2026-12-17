@@ -57,3 +57,15 @@ export async function deletarItensPorAgendamento(agendamentoId: string): Promise
   const { error } = await supabase.from("agendamento_servicos").delete().eq("agendamento_id", agendamentoId);
   if (error) throw error;
 }
+
+/** Marca o item e desconta a sessão numa operação só: repetir não desconta outra vez. */
+export async function descontarSessaoDoItem(itemId: string, clientePacoteId: string): Promise<void> {
+  const { error } = await supabase.rpc("descontar_sessao_do_item", { p_item_id: itemId, p_cliente_pacote_id: clientePacoteId });
+  if (error) throw error;
+}
+
+/** Consumo de produtos dos serviços. As duas operações podem ser repetidas sem movimentar em dobro. */
+export async function movimentarConsumo(agendamentoId: string, baixar: boolean): Promise<void> {
+  const { error } = await supabase.rpc(baixar ? "baixar_consumo_automatico" : "devolver_consumo_automatico", { p_agendamento_id: agendamentoId });
+  if (error) throw error;
+}
