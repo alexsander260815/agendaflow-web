@@ -1,10 +1,9 @@
 import { supabase } from "@/lib/supabase";
 import { HorarioFuncionamento } from "@/lib/types";
+import { buscarTodos } from "../paginacao";
 
 export async function listarHorarios(salaoId: string): Promise<HorarioFuncionamento[]> {
-  const { data, error } = await supabase.from("horarios_funcionamento").select("*").eq("salao_id", salaoId);
-  if (error) throw error;
-  return data as HorarioFuncionamento[];
+  return buscarTodos<HorarioFuncionamento>(supabase, "horarios_funcionamento", { salao_id: salaoId });
 }
 
 export async function salvarHorario(horario: HorarioFuncionamento): Promise<void> {

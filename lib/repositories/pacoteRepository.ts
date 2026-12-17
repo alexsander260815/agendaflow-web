@@ -1,10 +1,9 @@
 import { supabase } from "@/lib/supabase";
 import { Pacote } from "@/lib/types";
+import { buscarTodos } from "../paginacao";
 
 export async function listarPacotes(salaoId: string): Promise<Pacote[]> {
-  const { data, error } = await supabase.from("pacotes").select("*").eq("salao_id", salaoId);
-  if (error) throw error;
-  return data as Pacote[];
+  return buscarTodos<Pacote>(supabase, "pacotes", { salao_id: salaoId });
 }
 
 export async function salvarPacote(pacote: Pacote): Promise<void> {

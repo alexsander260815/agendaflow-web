@@ -1,14 +1,10 @@
 import { supabase } from '@/lib/supabase';
 import { FichaTecnica } from '@/lib/types';
+import { buscarTodos, porInstante } from "../paginacao";
 
 export async function listarFichasDoCliente(clienteId: string): Promise<FichaTecnica[]> {
-  const { data, error } = await supabase
-    .from('fichas_tecnicas')
-    .select('*')
-    .eq('cliente_id', clienteId)
-    .order('criado_em', { ascending: false });
-  if (error) throw error;
-  return data as FichaTecnica[];
+  const linhas = await buscarTodos<FichaTecnica>(supabase, "fichas_tecnicas", { cliente_id: clienteId });
+  return linhas.sort(porInstante<FichaTecnica>((f) => f.criado_em)).reverse();
 }
 
 export async function salvarFichaTecnica(ficha: FichaTecnica): Promise<void> {

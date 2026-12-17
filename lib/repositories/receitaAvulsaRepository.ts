@@ -1,10 +1,9 @@
 import { supabase } from "@/lib/supabase";
 import { ReceitaAvulsa } from "@/lib/types";
+import { buscarTodos } from "../paginacao";
 
 export async function listarReceitasAvulsas(salaoId: string): Promise<ReceitaAvulsa[]> {
-  const { data, error } = await supabase.from("receitas_avulsas").select("*").eq("salao_id", salaoId);
-  if (error) throw error;
-  return data as ReceitaAvulsa[];
+  return buscarTodos<ReceitaAvulsa>(supabase, "receitas_avulsas", { salao_id: salaoId });
 }
 
 export async function salvarReceitaAvulsa(receita: ReceitaAvulsa): Promise<void> {

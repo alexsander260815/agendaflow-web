@@ -1,10 +1,9 @@
 import { supabase } from "@/lib/supabase";
 import { Perfil } from "@/lib/types";
+import { buscarTodos } from "../paginacao";
 
 export async function listarEquipe(salaoId: string): Promise<Perfil[]> {
-  const { data, error } = await supabase.from("perfis").select("*").eq("salao_id", salaoId);
-  if (error) throw error;
-  return data as Perfil[];
+  return buscarTodos<Perfil>(supabase, "perfis", { salao_id: salaoId });
 }
 
 export async function buscarPerfil(id: string): Promise<Perfil | null> {

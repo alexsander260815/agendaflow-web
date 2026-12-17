@@ -1,10 +1,9 @@
 import { supabase } from "@/lib/supabase";
 import { AgendamentoServico } from "@/lib/types";
+import { buscarTodos } from "../paginacao";
 
 export async function listarAgendamentoServicos(salaoId: string): Promise<AgendamentoServico[]> {
-  const { data, error } = await supabase.from("agendamento_servicos").select("*").eq("salao_id", salaoId);
-  if (error) throw error;
-  return data as AgendamentoServico[];
+  return buscarTodos<AgendamentoServico>(supabase, "agendamento_servicos", { salao_id: salaoId });
 }
 
 export async function listarItensPorAgendamento(agendamentoId: string): Promise<AgendamentoServico[]> {

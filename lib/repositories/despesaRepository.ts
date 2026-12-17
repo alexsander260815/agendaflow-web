@@ -1,14 +1,10 @@
 import { supabase } from '@/lib/supabase';
 import { Despesa } from '@/lib/types';
+import { buscarTodos, porInstante } from "../paginacao";
 
 export async function listarDespesas(salaoId: string): Promise<Despesa[]> {
-  const { data, error } = await supabase
-    .from('despesas')
-    .select('*')
-    .eq('salao_id', salaoId)
-    .order('data_despesa', { ascending: false });
-  if (error) throw error;
-  return data as Despesa[];
+  const linhas = await buscarTodos<Despesa>(supabase, "despesas", { salao_id: salaoId });
+  return linhas.sort(porInstante<Despesa>((d) => d.data_despesa)).reverse();
 }
 
 export async function salvarDespesa(despesa: Despesa): Promise<void> {

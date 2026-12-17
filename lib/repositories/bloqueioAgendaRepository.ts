@@ -1,5 +1,6 @@
 import { supabase } from "@/lib/supabase";
 import { BloqueioAgenda } from "@/lib/types";
+import { buscarTodos, porInstante } from "../paginacao";
 
 export async function criarBloqueioAgenda(
   bloqueio: Omit<BloqueioAgenda, "id" | "criado_em">
@@ -9,13 +10,8 @@ export async function criarBloqueioAgenda(
 }
 
 export async function listarBloqueiosAgenda(salaoId: string): Promise<BloqueioAgenda[]> {
-  const { data, error } = await supabase
-    .from("bloqueios_agenda")
-    .select("*")
-    .eq("salao_id", salaoId)
-    .order("data_inicio", { ascending: true });
-  if (error) throw error;
-  return data as BloqueioAgenda[];
+  const linhas = await buscarTodos<BloqueioAgenda>(supabase, "bloqueios_agenda", { salao_id: salaoId });
+  return linhas.sort(porInstante<BloqueioAgenda>((b) => b.data_inicio));
 }
 
 export async function deletarBloqueioAgenda(id: string): Promise<void> {

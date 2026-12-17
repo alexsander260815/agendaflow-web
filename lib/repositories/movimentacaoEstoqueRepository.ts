@@ -1,14 +1,10 @@
 import { supabase } from "@/lib/supabase";
 import { MovimentacaoEstoque } from "@/lib/types";
+import { buscarTodos, porInstante } from "../paginacao";
 
 export async function listarMovimentacoes(salaoId: string): Promise<MovimentacaoEstoque[]> {
-  const { data, error } = await supabase
-    .from("movimentacoes_estoque")
-    .select("*")
-    .eq("salao_id", salaoId)
-    .order("criado_em", { ascending: false });
-  if (error) throw error;
-  return data as MovimentacaoEstoque[];
+  const linhas = await buscarTodos<MovimentacaoEstoque>(supabase, "movimentacoes_estoque", { salao_id: salaoId });
+  return linhas.sort(porInstante<MovimentacaoEstoque>((m) => m.criado_em)).reverse();
 }
 
 export async function salvarMovimentacao(mov: MovimentacaoEstoque): Promise<void> {

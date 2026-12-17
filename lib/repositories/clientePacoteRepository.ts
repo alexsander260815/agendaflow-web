@@ -1,16 +1,13 @@
 import { supabase } from "@/lib/supabase";
 import { ClientePacote } from "@/lib/types";
+import { buscarTodos } from "../paginacao";
 
 export async function listarClientePacotes(salaoId: string): Promise<ClientePacote[]> {
-  const { data, error } = await supabase.from("cliente_pacotes").select("*").eq("salao_id", salaoId);
-  if (error) throw error;
-  return data as ClientePacote[];
+  return buscarTodos<ClientePacote>(supabase, "cliente_pacotes", { salao_id: salaoId });
 }
 
 export async function listarClientePacotesPorCliente(clienteId: string): Promise<ClientePacote[]> {
-  const { data, error } = await supabase.from("cliente_pacotes").select("*").eq("cliente_id", clienteId);
-  if (error) throw error;
-  return data as ClientePacote[];
+  return buscarTodos<ClientePacote>(supabase, "cliente_pacotes", { cliente_id: clienteId });
 }
 
 export async function buscarClientePacote(id: string): Promise<ClientePacote | null> {

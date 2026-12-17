@@ -1,14 +1,10 @@
 import { supabase } from "@/lib/supabase";
 import { Agendamento } from "@/lib/types";
+import { buscarTodos, porInstante } from "../paginacao";
 
 export async function listarAgendamentos(salaoId: string): Promise<Agendamento[]> {
-  const { data, error } = await supabase
-    .from("agendamentos")
-    .select("*")
-    .eq("salao_id", salaoId)
-    .order("data_hora", { ascending: true });
-  if (error) throw error;
-  return data as Agendamento[];
+  const linhas = await buscarTodos<Agendamento>(supabase, "agendamentos", { salao_id: salaoId });
+  return linhas.sort(porInstante<Agendamento>((a) => a.data_hora));
 }
 
 export async function buscarAgendamento(id: string): Promise<Agendamento | null> {

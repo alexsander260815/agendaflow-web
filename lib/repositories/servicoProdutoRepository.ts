@@ -1,10 +1,9 @@
 import { supabase } from "@/lib/supabase";
 import { ServicoProduto } from "@/lib/types";
+import { buscarTodos } from "../paginacao";
 
 export async function listarServicoProdutos(salaoId: string): Promise<ServicoProduto[]> {
-  const { data, error } = await supabase.from("servico_produtos").select("*").eq("salao_id", salaoId);
-  if (error) throw error;
-  return data as ServicoProduto[];
+  return buscarTodos<ServicoProduto>(supabase, "servico_produtos", { salao_id: salaoId });
 }
 
 export async function listarServicoProdutosPorServico(servicoId: string): Promise<ServicoProduto[]> {

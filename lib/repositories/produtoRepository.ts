@@ -1,14 +1,10 @@
 import { supabase } from "@/lib/supabase";
 import { Produto } from "@/lib/types";
+import { buscarTodos, porTexto } from "../paginacao";
 
 export async function listarProdutos(salaoId: string): Promise<Produto[]> {
-  const { data, error } = await supabase
-    .from("produtos")
-    .select("*")
-    .eq("salao_id", salaoId)
-    .order("nome", { ascending: true });
-  if (error) throw error;
-  return data as Produto[];
+  const linhas = await buscarTodos<Produto>(supabase, "produtos", { salao_id: salaoId });
+  return linhas.sort(porTexto<Produto>((p) => p.nome));
 }
 
 export async function salvarProduto(produto: Produto): Promise<void> {
