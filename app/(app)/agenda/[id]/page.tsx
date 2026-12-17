@@ -1533,15 +1533,17 @@ function AgendamentoFormInner() {
               >
                 Cancelar
               </button>
-              <button
-                onClick={() => {
-                  setMensagemConflito(null);
-                  handleSalvar(true);
-                }}
-                className="rounded-lg bg-danger px-4 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90"
-              >
-                Salvar mesmo assim
-              </button>
+              {!mensagemConflito.startsWith("Esse horário está bloqueado") && (perfil?.papel === "DONO" || perfil?.id === (usuarioEProfissional ? perfil?.id : profissionalSelecionadoId)) && (
+                <button
+                  onClick={() => {
+                    setMensagemConflito(null);
+                    handleSalvar(true);
+                  }}
+                  className="rounded-lg bg-danger px-4 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90"
+                >
+                  Salvar mesmo assim
+                </button>
+              )}
             </div>
           </div>
         </div>
