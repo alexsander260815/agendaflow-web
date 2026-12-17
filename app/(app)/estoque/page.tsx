@@ -248,7 +248,7 @@ export default function EstoquePage() {
           )}
         </div>
       ) : aba === "consumo" ? (
-        <ConsumoAutomaticoTab servicos={servicos} produtos={produtos} salaoId={perfil?.salao_id ?? ""} />
+        <ConsumoAutomaticoTab servicos={servicos.filter((s) => s.ativo !== false)} produtos={produtos} salaoId={perfil?.salao_id ?? ""} />
       ) : (
         <div className="flex flex-col gap-2">
           {movimentacoes.length === 0 ? (

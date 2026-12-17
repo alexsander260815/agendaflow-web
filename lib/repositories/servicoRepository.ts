@@ -14,13 +14,20 @@ export async function buscarServico(id: string): Promise<Servico | null> {
 }
 
 export async function salvarServico(servico: Servico): Promise<void> {
-  const { error } = await supabase.from("servicos").insert(servico);
+  const { error } = await supabase.from("servicos").upsert(servico); // repetir com o mesmo id não duplica
   if (error) throw error;
 }
 
 export async function atualizarServico(id: string, servico: Servico): Promise<void> {
   const { error } = await supabase.from("servicos").update(servico).eq("id", id);
   if (error) throw error;
+}
+
+/** Arquiva (false) ou reativa (true). Falha se nenhuma linha foi alterada (ex.: sem permissão). */
+export async function definirServicoAtivo(id: string, ativo: boolean): Promise<void> {
+  const { data, error } = await supabase.from("servicos").update({ ativo }).eq("id", id).select("id");
+  if (error) throw error;
+  if (!data?.length) throw new Error("Nenhum registro foi alterado.");
 }
 
 export async function deletarServico(id: string): Promise<void> {

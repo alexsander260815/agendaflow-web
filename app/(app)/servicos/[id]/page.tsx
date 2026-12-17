@@ -2,12 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { Clock, DollarSign, Scissors, Tag, Trash2 } from "lucide-react";
+import { Clock, DollarSign, Scissors, Tag, Archive } from "lucide-react";
+import { mensagemDeGravacao } from "@/lib/falhaGravacao";
 import { useAuth } from "@/lib/auth-context";
 import {
   atualizarServico,
   buscarServico,
-  deletarServico,
+  definirServicoAtivo,
   salvarServico,
 } from "@/lib/repositories/servicoRepository";
 
@@ -28,6 +29,11 @@ export default function ServicoFormPage() {
   const [variavel, setVariavel] = useState(false);
   const [mostrarConfirmacaoExclusao, setMostrarConfirmacaoExclusao] = useState(false);
 
+  const [gravando, setGravando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  const [ativo, setAtivo] = useState(true);
+  const [idNovo] = useState(() => crypto.randomUUID());
+
   useEffect(() => {
     if (editando && servicoId) {
       buscarServico(servicoId).then((s) => {
@@ -37,15 +43,31 @@ export default function ServicoFormPage() {
           setDuracao(String(s.duracao_minutos));
           setPreco(String(s.preco));
           setVariavel(s.variavel);
+          setAtivo(s.ativo !== false);
         }
       });
     }
   }, [servicoId, editando]);
 
+
+  /** Só sai da tela quando o servidor confirma. */
+  async function gravar(acao: () => Promise<void>, destino: string) {
+    if (gravando) return;
+    setGravando(true);
+    setErro(null);
+    try {
+      await acao();
+      router.push(destino);
+    } catch (e) {
+      setErro(mensagemDeGravacao(e));
+      setGravando(false);
+    }
+  }
+
   async function handleSalvar() {
     if (!perfil) return;
     const dados = {
-      id: servicoId ?? crypto.randomUUID(),
+      id: servicoId ?? idNovo,
       salao_id: perfil.salao_id,
       nome,
       duracao_minutos: parseInt(duracao) || 0,
@@ -53,18 +75,16 @@ export default function ServicoFormPage() {
       categoria: categoria || null,
       variavel,
     };
-    if (editando && servicoId) {
-      await atualizarServico(servicoId, dados);
-    } else {
-      await salvarServico(dados);
-    }
-    router.push("/servicos");
+    await gravar(async () => {
+      if (editando && servicoId) await atualizarServico(servicoId, dados);
+      else await salvarServico(dados);
+    }, "/servicos");
   }
 
-  async function handleExcluir() {
+  async function handleArquivar() {
     if (!servicoId) return;
-    await deletarServico(servicoId);
-    router.push("/servicos");
+    setMostrarConfirmacaoExclusao(false);
+    await gravar(() => definirServicoAtivo(servicoId, !ativo), "/servicos");
   }
 
   return (
@@ -76,7 +96,7 @@ export default function ServicoFormPage() {
             onClick={() => setMostrarConfirmacaoExclusao(true)}
             className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm text-danger transition-colors hover:bg-danger/10"
           >
-            <Trash2 size={15} /> Excluir
+            <Archive size={15} /> {ativo ? "Arquivar" : "Reativar"}
           </button>
         )}
       </div>
@@ -152,20 +172,25 @@ export default function ServicoFormPage() {
           </button>
         </div>
 
+        {erro && <p role="alert" className="text-sm text-danger">{erro}</p>}
+
         <button
+          disabled={gravando}
           onClick={handleSalvar}
-          className="rounded-xl bg-accent px-4 py-3.5 font-medium text-accent-foreground transition-opacity hover:opacity-90"
+          className="rounded-xl bg-accent px-4 py-3.5 font-medium text-accent-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
         >
-          Salvar
+          {gravando ? "Salvando..." : "Salvar"}
         </button>
       </div>
 
       {mostrarConfirmacaoExclusao && (
         <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/60 p-5 backdrop-blur-sm">
           <div className="card-elevated w-full max-w-sm rounded-2xl bg-surface p-5">
-            <p className="mb-2 font-medium">Excluir serviço?</p>
+            <p className="mb-2 font-medium">{ativo ? "Arquivar serviço?" : "Reativar serviço?"}</p>
             <p className="mb-4 text-sm text-muted">
-              Isso remove o serviço permanentemente. Agendamentos antigos com esse serviço não são afetados.
+              {ativo
+                ? "Deixa de aparecer em novos agendamentos. Os atendimentos antigos, com nomes e valores cobrados, continuam como estão."
+                : "Volta a aparecer nas listas e nos novos agendamentos."}
             </p>
             <div className="flex justify-end gap-2">
               <button
@@ -175,10 +200,10 @@ export default function ServicoFormPage() {
                 Cancelar
               </button>
               <button
-                onClick={handleExcluir}
-                className="rounded-lg bg-danger px-4 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90"
+                onClick={handleArquivar}
+                className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90"
               >
-                Excluir
+                {ativo ? "Arquivar" : "Reativar"}
               </button>
             </div>
           </div>

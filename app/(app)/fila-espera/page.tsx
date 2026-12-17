@@ -229,7 +229,7 @@ export default function FilaEsperaPage() {
                     className="w-full bg-transparent text-sm outline-none"
                   >
                     <option value="" className="bg-surface">Escolher cliente</option>
-                    {clientes.map((c) => (
+                    {clientes.filter((c) => c.ativo !== false).map((c) => (
                       <option key={c.id} value={c.id} className="bg-surface">{c.nome}</option>
                     ))}
                   </select>
@@ -243,7 +243,7 @@ export default function FilaEsperaPage() {
                   className="w-full rounded-xl border border-border-subtle bg-background px-3.5 py-2.5 text-sm outline-none focus:border-accent"
                 >
                   <option value="" className="bg-surface">Qualquer serviço</option>
-                  {servicos.map((s) => (
+                  {servicos.filter((s) => s.ativo !== false).map((s) => (
                     <option key={s.id} value={s.id} className="bg-surface">{s.nome}</option>
                   ))}
                 </select>

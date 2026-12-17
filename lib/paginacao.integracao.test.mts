@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { PostgrestClient } from "@supabase/postgrest-js";
+// @ts-expect-error o Node exige a extensão .ts no teste
 import { buscarTodos } from "./paginacao.ts";
 
 const url = process.env.AGENDAFLOW_POSTGREST_TESTE;

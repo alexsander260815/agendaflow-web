@@ -69,6 +69,8 @@ export interface EscopoVisualizacaoConcessao {
 
 export interface Cliente {
   id: string;
+  /** false = arquivado (migration 0037). */
+  ativo?: boolean;
   salao_id: string;
   nome: string;
   telefone: string;
@@ -78,6 +80,8 @@ export interface Cliente {
 
 export interface Servico {
   id: string;
+  /** false = arquivado (migration 0037). */
+  ativo?: boolean;
   salao_id: string;
   nome: string;
   duracao_minutos: number;

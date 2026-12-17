@@ -56,7 +56,7 @@ export default function RetornoClientesPage() {
       const resultado: RetornoItem[] = filtrados
         .map((r) => {
           const cliente = clientesMap.get(r.cliente_id);
-          if (!cliente) return null;
+          if (!cliente || cliente.ativo === false) return null;
           const dataMillis = new Date(r.data_retorno).getTime();
           const dias = Math.floor((dataMillis - agora) / (24 * 60 * 60 * 1000));
           return {

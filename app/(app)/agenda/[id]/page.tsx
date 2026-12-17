@@ -1363,7 +1363,7 @@ function AgendamentoFormInner() {
 
       {mostrarSeletorCliente && (
         <SeletorClienteModal
-          clientes={clientes}
+          clientes={clientes.filter((c) => c.ativo !== false)}
           onEscolher={(c) => {
             setClienteSelecionado(c);
             setMostrarSeletorCliente(false);
@@ -1415,6 +1415,7 @@ function AgendamentoFormInner() {
                 />
                 <div className="flex flex-col gap-1 overflow-y-auto">
                   {servicos
+                    .filter((s) => s.ativo !== false)
                     .filter((s) => termoBuscaServico.trim() === "" || s.nome.toLowerCase().includes(termoBuscaServico.trim().toLowerCase()))
                     .map((s) => {
                       const pacote = pacotesAtivos.get(s.id);

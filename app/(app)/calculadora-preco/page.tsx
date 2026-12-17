@@ -127,7 +127,7 @@ export default function CalculadoraPrecoPage() {
             onChange={(e) => setServicoId(e.target.value)}
             className='w-full rounded-xl border border-border-subtle bg-background px-3 py-3 outline-none focus:border-accent'
           >
-            {servicos.map((s) => (
+            {servicos.filter((s) => s.ativo !== false).map((s) => (
               <option key={s.id} value={s.id}>
                 {s.nome} — preço atual {formatarMoeda(s.preco)}
               </option>

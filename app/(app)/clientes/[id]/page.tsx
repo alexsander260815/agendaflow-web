@@ -2,25 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import {
-  Cake,
-  ClipboardList,
-  Download,
-  FileSignature,
-  History,
-  Package,
-  Phone,
-  Plus,
-  Trash2,
-  User,
-  X,
-} from "lucide-react";
+import { Cake, ClipboardList, Download, FileSignature, History, Package, Phone, Plus, Trash2, User, X, Archive } from "lucide-react";
+import { mensagemDeGravacao } from "@/lib/falhaGravacao";
 import { useAuth } from "@/lib/auth-context";
 import { exportarCsvSecoes } from "@/lib/exportar";
 import {
   atualizarCliente,
   buscarCliente,
-  deletarCliente,
+  definirClienteAtivo,
   salvarCliente,
 } from "@/lib/repositories/clienteRepository";
 import {
@@ -67,6 +56,11 @@ export default function ClienteFormPage() {
   const [mostrarConfirmacaoExclusao, setMostrarConfirmacaoExclusao] = useState(false);
   const [pacoteParaExcluir, setPacoteParaExcluir] = useState<ClientePacote | null>(null);
 
+  const [gravando, setGravando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  const [ativo, setAtivo] = useState(true);
+  const [idNovo] = useState(() => crypto.randomUUID());
+
   useEffect(() => {
     if (!perfil) return;
     if (editando && clienteId) {
@@ -76,6 +70,7 @@ export default function ClienteFormPage() {
           setTelefone(c.telefone);
           setObservacoes(c.observacoes);
           setAniversario(c.aniversario ?? "");
+          setAtivo(c.ativo !== false);
         }
       });
       listarClientePacotesPorCliente(clienteId).then(setPacotesDoCliente);
@@ -125,34 +120,49 @@ export default function ClienteFormPage() {
     }
   }
 
+
+  /** Só sai da tela quando o servidor confirma. */
+  async function gravar(acao: () => Promise<void>, destino: string) {
+    if (gravando) return;
+    setGravando(true);
+    setErro(null);
+    try {
+      await acao();
+      router.push(destino);
+    } catch (e) {
+      setErro(mensagemDeGravacao(e));
+      setGravando(false);
+    }
+  }
+
   async function handleSalvar() {
     if (!perfil) return;
     const dados: Cliente = {
-      id: clienteId ?? crypto.randomUUID(),
+      id: clienteId ?? idNovo,
       salao_id: perfil.salao_id,
       nome,
       telefone,
       observacoes,
       aniversario: aniversario || null,
     };
-    if (editando && clienteId) {
-      await atualizarCliente(clienteId, dados);
-    } else {
-      await salvarCliente(dados);
-    }
-    router.push("/clientes");
+    await gravar(async () => {
+      if (editando && clienteId) await atualizarCliente(clienteId, dados);
+      else await salvarCliente(dados);
+    }, "/clientes");
   }
 
-  async function handleExcluir() {
+  async function handleArquivar() {
     if (!clienteId) return;
-    await deletarCliente(clienteId);
-    if (perfil) {
-      registrarAuditoria(perfil.salao_id, perfil.id, "excluir_cliente", "cliente", clienteId, {
-        nome,
-        telefone,
-      });
-    }
-    router.push("/clientes");
+    setMostrarConfirmacaoExclusao(false);
+    await gravar(async () => {
+      await definirClienteAtivo(clienteId, !ativo);
+      if (perfil) {
+        registrarAuditoria(perfil.salao_id, perfil.id, ativo ? "arquivar_cliente" : "reativar_cliente", "cliente", clienteId, {
+          nome,
+          telefone,
+        });
+      }
+    }, "/clientes");
   }
 
   async function handleComprarPacote(pacote: Pacote) {
@@ -258,7 +268,7 @@ export default function ClienteFormPage() {
               onClick={() => setMostrarConfirmacaoExclusao(true)}
               className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm text-danger transition-colors hover:bg-danger/10"
             >
-              <Trash2 size={15} /> Excluir
+              <Archive size={15} /> {ativo ? "Arquivar" : "Reativar"}
             </button>
           </div>
         )}
@@ -311,11 +321,14 @@ export default function ClienteFormPage() {
           </div>
         </div>
 
+        {erro && <p role="alert" className="text-sm text-danger">{erro}</p>}
+
         <button
+          disabled={gravando}
           onClick={handleSalvar}
-          className="rounded-xl bg-accent px-4 py-3.5 font-medium text-accent-foreground transition-opacity hover:opacity-90"
+          className="rounded-xl bg-accent px-4 py-3.5 font-medium text-accent-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
         >
-          Salvar
+          {gravando ? "Salvando..." : "Salvar"}
         </button>
 
         {editando && (
@@ -424,9 +437,11 @@ export default function ClienteFormPage() {
       {mostrarConfirmacaoExclusao && (
         <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/60 p-5 backdrop-blur-sm">
           <div className="card-elevated w-full max-w-sm rounded-2xl bg-surface p-5">
-            <p className="mb-2 font-medium">Excluir cliente?</p>
+            <p className="mb-2 font-medium">{ativo ? "Arquivar cliente?" : "Reativar cliente?"}</p>
             <p className="mb-4 text-sm text-muted">
-              Isso remove o cliente permanentemente. O histórico de agendamentos dele pode ficar sem referência.
+              {ativo
+                ? "Sai das listas e dos novos agendamentos. Histórico, comandas, pagamentos e pacotes continuam guardados, e você pode reativar quando quiser."
+                : "Volta a aparecer nas listas e nos novos agendamentos."}
             </p>
             <div className="flex justify-end gap-2">
               <button
@@ -436,10 +451,10 @@ export default function ClienteFormPage() {
                 Cancelar
               </button>
               <button
-                onClick={handleExcluir}
-                className="rounded-lg bg-danger px-4 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90"
+                onClick={handleArquivar}
+                className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90"
               >
-                Excluir
+                {ativo ? "Arquivar" : "Reativar"}
               </button>
             </div>
           </div>

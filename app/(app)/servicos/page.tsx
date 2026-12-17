@@ -29,6 +29,8 @@ export default function ServicosPage() {
   const [servicos, setServicos] = useState<Servico[]>([]);
   const [pacotes, setPacotes] = useState<Pacote[]>([]);
   const [carregando, setCarregando] = useState(true);
+  const [arquivados, setArquivados] = useState(false);
+  const servicosDaAba = servicos.filter((s) => (s.ativo === false) === arquivados);
   const [mostrarNovoPacote, setMostrarNovoPacote] = useState(false);
   const [modoComissaoPacote, setModoComissaoPacote] = useState("FECHAMENTO");
 
@@ -101,14 +103,18 @@ export default function ServicosPage() {
           ))}
         </div>
       ) : aba === "servicos" ? (
-        servicos.length === 0 ? (
+        <>
+        <button onClick={() => setArquivados(!arquivados)} className="mb-3 text-sm text-accent">
+          {arquivados ? "Ver ativos" : "Ver arquivados"}
+        </button>
+        {servicosDaAba.length === 0 ? (
           <div className="card-elevated flex flex-col items-center gap-2 rounded-2xl bg-surface p-10 text-center">
             <Scissors size={28} className="text-muted" />
-            <p className="text-sm text-muted">Nenhum serviço ainda. Toque em + Novo para cadastrar.</p>
+            <p className="text-sm text-muted">{arquivados ? "Nenhum serviço arquivado." : "Nenhum serviço ainda. Toque em + Novo para cadastrar."}</p>
           </div>
         ) : (
           <div className="flex flex-col gap-2">
-            {servicos.map((s) => (
+            {servicosDaAba.map((s) => (
               <Link
                 key={s.id}
                 href={`/servicos/${s.id}`}
@@ -137,7 +143,8 @@ export default function ServicosPage() {
               </Link>
             ))}
           </div>
-        )
+        )}
+        </>
       ) : aba === "pacotes" ? (
         pacotes.length === 0 ? (
           <div className="card-elevated flex flex-col items-center gap-2 rounded-2xl bg-surface p-10 text-center">
@@ -235,7 +242,7 @@ export default function ServicosPage() {
 
       {mostrarNovoPacote && perfil && (
         <NovoPacoteModal
-          servicos={servicos}
+          servicos={servicos.filter((s) => s.ativo !== false)}
           salaoId={perfil.salao_id}
           onFechar={() => setMostrarNovoPacote(false)}
           onSalvo={async () => {

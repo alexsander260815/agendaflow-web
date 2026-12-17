@@ -41,7 +41,7 @@ export default function CampanhasPage() {
     setCarregando(true);
     Promise.all([listarClientes(perfil.salao_id), listarAgendamentos(perfil.salao_id), buscarMeuSalao(perfil.salao_id)])
       .then(([c, a, s]) => {
-        setClientes(c);
+        setClientes(c.filter((x) => x.ativo !== false));
         setAgendamentos(a);
         setSalao(s);
       })

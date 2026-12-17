@@ -14,6 +14,7 @@ export default function ClientesPage() {
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [termoBusca, setTermoBusca] = useState("");
   const [carregando, setCarregando] = useState(true);
+  const [arquivados, setArquivados] = useState(false);
 
   useEffect(() => {
     if (!perfil) return;
@@ -22,7 +23,8 @@ export default function ClientesPage() {
       .finally(() => setCarregando(false));
   }, [perfil?.id]);
 
-  const filtrados = clientes.filter((c) => {
+  const daAba = clientes.filter((c) => (c.ativo === false) === arquivados);
+  const filtrados = daAba.filter((c) => {
     const termo = termoBusca.trim().toLowerCase();
     if (!termo) return true;
     return c.nome.toLowerCase().includes(termo) || c.telefone.includes(termo);
@@ -56,7 +58,10 @@ export default function ClientesPage() {
 
       <p className="mb-3 flex items-center gap-1.5 text-sm text-muted">
         <Users size={14} />
-        {clientes.length} cliente(s)
+        {daAba.length} cliente(s)
+        <button onClick={() => setArquivados(!arquivados)} className="ml-auto text-accent">
+          {arquivados ? "Ver ativos" : "Ver arquivados"}
+        </button>
       </p>
 
       {carregando ? (
