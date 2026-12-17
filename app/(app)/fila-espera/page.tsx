@@ -1,5 +1,7 @@
 "use client";
 
+import AvisoRascunho from "@/components/AvisoRascunho";
+import { useRascunho } from "@/lib/rascunho";
 import { useEffect, useMemo, useState } from "react";
 import { Check, Hourglass, MessageCircle, Plus, Trash2, User, X } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
@@ -34,6 +36,11 @@ export default function FilaEsperaPage() {
   const [dataDesejada, setDataDesejada] = useState("");
   const [observacao, setObservacao] = useState("");
   const [salvando, setSalvando] = useState(false);
+  const rascunho = useRascunho("fila:nova", {
+    pronto: !carregando,
+    valores: { aberto: mostrarNovo, clienteId, servicoId, dataDesejada, observacao },
+    aplicar: (v) => { setMostrarNovo(v.aberto); setClienteId(v.clienteId); setServicoId(v.servicoId); setDataDesejada(v.dataDesejada); setObservacao(v.observacao); },
+  });
 
   function carregar() {
     if (!perfil) return;
@@ -79,6 +86,7 @@ export default function FilaEsperaPage() {
       });
       limparFormulario();
       setMostrarNovo(false);
+      rascunho.limpar();
       carregar();
     } finally {
       setSalvando(false);
@@ -214,10 +222,11 @@ export default function FilaEsperaPage() {
           <div className="card-elevated w-full max-w-sm rounded-2xl bg-surface p-5">
             <div className="mb-3 flex items-center justify-between">
               <p className="font-medium">Adicionar à fila de espera</p>
-              <button onClick={() => setMostrarNovo(false)} className="text-muted hover:text-foreground">
+              <button onClick={() => { rascunho.descartar(); setMostrarNovo(false); }} className="text-muted hover:text-foreground">
                 <X size={18} />
               </button>
             </div>
+            <AvisoRascunho rascunho={rascunho} />
             <div className="flex flex-col gap-3">
               <div className="flex flex-col gap-1.5">
                 <label className="text-xs font-medium uppercase tracking-wide text-muted">Cliente</label>

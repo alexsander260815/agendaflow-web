@@ -1,10 +1,13 @@
 "use client";
 
+import AvisoRascunho from "@/components/AvisoRascunho";
+import { useRascunho } from "@/lib/rascunho";
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { Clock, DollarSign, Scissors, Tag, Archive } from "lucide-react";
 import { mensagemDeGravacao } from "@/lib/falhaGravacao";
 import { useAuth } from "@/lib/auth-context";
+import { usePode } from "@/lib/usePode";
 import {
   atualizarServico,
   buscarServico,
@@ -17,6 +20,7 @@ const inputClass =
 
 export default function ServicoFormPage() {
   const { perfil } = useAuth();
+  const podeAlterar = usePode("editar_servicos");
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const editando = params.id !== "novo";
@@ -32,7 +36,15 @@ export default function ServicoFormPage() {
   const [gravando, setGravando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [ativo, setAtivo] = useState(true);
-  const [idNovo] = useState(() => crypto.randomUUID());
+  const [idNovo, setIdNovo] = useState(() => crypto.randomUUID());
+  const [carregado, setCarregado] = useState(!editando);
+  const rascunho = useRascunho(`servico:${params.id}`, {
+    pronto: carregado && podeAlterar,
+    valores: { nome, categoria, duracao, preco, variavel },
+    aplicar: (v) => { setNome(v.nome); setCategoria(v.categoria); setDuracao(v.duracao); setPreco(v.preco); setVariavel(v.variavel); },
+    id: editando ? undefined : idNovo,
+    aplicarId: setIdNovo,
+  });
 
   useEffect(() => {
     if (editando && servicoId) {
@@ -44,6 +56,7 @@ export default function ServicoFormPage() {
           setPreco(String(s.preco));
           setVariavel(s.variavel);
           setAtivo(s.ativo !== false);
+          setCarregado(true);
         }
       });
     }
@@ -78,6 +91,7 @@ export default function ServicoFormPage() {
     await gravar(async () => {
       if (editando && servicoId) await atualizarServico(servicoId, dados);
       else await salvarServico(dados);
+      rascunho.limpar();
     }, "/servicos");
   }
 
@@ -91,7 +105,7 @@ export default function ServicoFormPage() {
     <div className="mx-auto max-w-xl p-5 md:p-8">
       <div className="mb-6 flex items-center justify-between">
         <h1 className="text-2xl font-semibold tracking-tight">{editando ? "Editar Serviço" : "Novo Serviço"}</h1>
-        {editando && (
+        {editando && podeAlterar && (
           <button
             onClick={() => setMostrarConfirmacaoExclusao(true)}
             className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm text-danger transition-colors hover:bg-danger/10"
@@ -100,6 +114,8 @@ export default function ServicoFormPage() {
           </button>
         )}
       </div>
+
+      <AvisoRascunho rascunho={rascunho} />
 
       <div className="flex flex-col gap-4">
         <div className="flex flex-col gap-1.5">
@@ -174,8 +190,10 @@ export default function ServicoFormPage() {
 
         {erro && <p role="alert" className="text-sm text-danger">{erro}</p>}
 
+        {!podeAlterar && <p className="text-sm text-muted">Somente consulta: seu usuário não altera serviços e preços.</p>}
+
         <button
-          disabled={gravando}
+          disabled={gravando || !podeAlterar}
           onClick={handleSalvar}
           className="rounded-xl bg-accent px-4 py-3.5 font-medium text-accent-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
         >

@@ -1,5 +1,8 @@
 'use client';
 
+import AvisoRascunho from "@/components/AvisoRascunho";
+import { useRascunho } from "@/lib/rascunho";
+import { usePode } from '@/lib/usePode';
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowDownCircle, ArrowUpCircle, BarChart3, CalendarDays, Check, Plus, ReceiptText, Trash2, Users } from 'lucide-react';
 import AcessoRestrito from '@/components/AcessoRestrito';
@@ -7,7 +10,9 @@ import BotoesExportar from '@/components/BotoesExportar';
 import { useAuth } from '@/lib/auth-context';
 import { formatarMoeda } from '@/lib/datetime';
 import { profissionaisVisiveisFinanceiro } from '@/lib/permissoes';
-import { deletarDespesa, listarAgendamentos, listarAgendamentoServicos, listarClientes, listarDespesas, listarEquipe, listarReceitasAvulsas, marcarComissoesFechadas, salvarDespesa, salvarFechamentoComissao } from '@/lib/repositories';
+import { deletarDespesa, listarAgendamentos, listarAgendamentoServicos, listarClientes, listarDespesas, listarEquipe, listarReceitasAvulsas, salvarDespesa, } from '@/lib/repositories';
+import { fecharComissao as fecharComissaoNoBanco } from '@/lib/repositories/fechamentoComissaoRepository';
+import { mensagemDeGravacao } from '@/lib/falhaGravacao';
 import { Agendamento, AgendamentoServico, Cliente, Despesa, Perfil, ReceitaAvulsa } from '@/lib/types';
 
 type Aba = 'CAIXA' | 'SEMANA' | 'MES' | 'COMISSOES' | 'DRE';
@@ -21,6 +26,7 @@ function dataInputHoje() { const d = new Date(); return `${d.getFullYear()}-${St
 
 export default function GestaoFinanceiraPage() {
   const { perfil, mostrarFinanceiro } = useAuth();
+  const podeLancar = usePode('editar_financeiro');
   const [aba, setAba] = useState<Aba>('CAIXA');
   const [referencia, setReferencia] = useState(dataInputHoje());
   const [agendamentos, setAgendamentos] = useState<Agendamento[]>([]);
@@ -36,6 +42,10 @@ export default function GestaoFinanceiraPage() {
   const [valor, setValor] = useState('');
   const [categoria, setCategoria] = useState('OUTROS');
   const [processando, setProcessando] = useState<string | null>(null);
+  const rascunho = useRascunho('despesa:nova', {
+    valores: { aberta: novaDespesa, descricao, valor, categoria },
+    aplicar: (v) => { setNovaDespesa(v.aberta); setDescricao(v.descricao); setValor(v.valor); setCategoria(v.categoria); },
+  });
 
   useEffect(() => {
     if (perfil) {
@@ -89,7 +99,7 @@ export default function GestaoFinanceiraPage() {
   async function adicionarDespesa() {
     if (!perfil || !descricao.trim() || Number(valor) <= 0) return;
     await salvarDespesa({ id: crypto.randomUUID(), salao_id: perfil.salao_id, descricao: descricao.trim(), valor: Number(valor), data_despesa: new Date().toISOString(), categoria });
-    setDescricao(''); setValor(''); setCategoria('OUTROS'); setNovaDespesa(false); await carregar();
+    setDescricao(''); setValor(''); setCategoria('OUTROS'); setNovaDespesa(false); rascunho.limpar(); await carregar();
   }
 
   async function removerDespesa(id: string) { await deletarDespesa(id); await carregar(); }
@@ -98,11 +108,10 @@ export default function GestaoFinanceiraPage() {
     if (!perfil) return;
     setProcessando(item.profissional.id);
     try {
-      const ids = item.itens.map((i) => i.id);
-      const agora = new Date().toISOString();
-      await salvarFechamentoComissao({ id: crypto.randomUUID(), salao_id: perfil.salao_id, profissional_id: item.profissional.id, data_inicio: agora, data_fim: agora, valor_total: item.valor });
-      await marcarComissoesFechadas(ids);
+      await fecharComissaoNoBanco(item.profissional.id, item.itens.map((i) => i.id));
       await carregar();
+    } catch (e) {
+      window.alert(mensagemDeGravacao(e));
     } finally { setProcessando(null); }
   }
 
@@ -121,7 +130,7 @@ export default function GestaoFinanceiraPage() {
       ) : (
         <section>
           <div className='mb-5 grid gap-3 sm:grid-cols-3'><Resumo titulo='Receitas' valor={receitaPeriodo} cor='text-success' icone={<ArrowUpCircle size={17} />} /><Resumo titulo='Despesas' valor={despesaPeriodo} cor='text-danger' icone={<ArrowDownCircle size={17} />} /><Resumo titulo='Saldo' valor={receitaPeriodo - despesaPeriodo} cor={receitaPeriodo - despesaPeriodo >= 0 ? 'text-accent' : 'text-danger'} icone={<BarChart3 size={17} />} /></div>
-          {aba === 'CAIXA' && visiveis === null && <button onClick={() => setNovaDespesa(true)} className='mb-4 flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2.5 text-sm font-medium text-accent-foreground'><Plus size={16} /> Nova despesa</button>}
+          {aba === 'CAIXA' && visiveis === null && podeLancar && <button onClick={() => setNovaDespesa(true)} className='mb-4 flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2.5 text-sm font-medium text-accent-foreground'><Plus size={16} /> Nova despesa</button>}
           <BotoesExportar
             nomeArquivo={`financeiro-${aba.toLowerCase()}`}
             colunas={[
@@ -134,10 +143,10 @@ export default function GestaoFinanceiraPage() {
             linhas={lancamentos.map((l) => ({ ...l, data: new Date(l.data).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }), tipo: l.entrada ? 'Entrada' : 'Saída' }))}
           />
           <h2 className='mb-3 font-medium'>{aba === 'CAIXA' ? 'Lançamentos do dia' : `Resumo do período • ${agsPeriodo.length} atendimentos`}</h2>
-          <div className='flex flex-col gap-2'>{lancamentos.map((lancamento) => <div key={`${lancamento.entrada ? 'e' : 's'}-${lancamento.id}`} className='card-elevated flex items-center gap-3 rounded-xl bg-surface p-3.5'><div className={`rounded-full p-2 ${lancamento.entrada ? 'bg-success/10 text-success' : 'bg-danger/10 text-danger'}`}>{lancamento.entrada ? <ArrowUpCircle size={17} /> : <ArrowDownCircle size={17} />}</div><div className='min-w-0 flex-1'><p className='truncate text-sm font-medium'>{lancamento.titulo}</p><p className='text-xs text-muted'>{lancamento.subtitulo} • {new Date(lancamento.data).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</p></div><p className={`font-semibold ${lancamento.entrada ? 'text-success' : 'text-danger'}`}>{lancamento.entrada ? '+' : '-'} {formatarMoeda(lancamento.valor)}</p>{!lancamento.entrada && aba === 'CAIXA' && <button onClick={() => removerDespesa(lancamento.id)} className='p-1.5 text-muted hover:text-danger'><Trash2 size={15} /></button>}</div>)}</div>
+          <div className='flex flex-col gap-2'>{lancamentos.map((lancamento) => <div key={`${lancamento.entrada ? 'e' : 's'}-${lancamento.id}`} className='card-elevated flex items-center gap-3 rounded-xl bg-surface p-3.5'><div className={`rounded-full p-2 ${lancamento.entrada ? 'bg-success/10 text-success' : 'bg-danger/10 text-danger'}`}>{lancamento.entrada ? <ArrowUpCircle size={17} /> : <ArrowDownCircle size={17} />}</div><div className='min-w-0 flex-1'><p className='truncate text-sm font-medium'>{lancamento.titulo}</p><p className='text-xs text-muted'>{lancamento.subtitulo} • {new Date(lancamento.data).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</p></div><p className={`font-semibold ${lancamento.entrada ? 'text-success' : 'text-danger'}`}>{lancamento.entrada ? '+' : '-'} {formatarMoeda(lancamento.valor)}</p>{!lancamento.entrada && aba === 'CAIXA' && podeLancar && <button onClick={() => removerDespesa(lancamento.id)} className='p-1.5 text-muted hover:text-danger'><Trash2 size={15} /></button>}</div>)}</div>
         </section>
       )}
-      {novaDespesa && <div className='fixed inset-0 z-40 flex items-center justify-center bg-black/65 p-5 backdrop-blur-sm'><div className='w-full max-w-sm rounded-2xl bg-surface p-5'><div className='mb-4 flex items-center gap-2'><ReceiptText size={18} className='text-accent' /><p className='font-medium'>Nova despesa</p></div><div className='flex flex-col gap-3'><input value={descricao} onChange={(e) => setDescricao(e.target.value)} placeholder='Descrição' className='rounded-xl border border-border-subtle bg-background px-3 py-3 outline-none focus:border-accent' /><input type='number' min='0' step='0.01' value={valor} onChange={(e) => setValor(e.target.value)} placeholder='Valor em R$' className='rounded-xl border border-border-subtle bg-background px-3 py-3 outline-none focus:border-accent' /><select value={categoria} onChange={(e) => setCategoria(e.target.value)} className='rounded-xl border border-border-subtle bg-background px-3 py-3 outline-none focus:border-accent'>{CATEGORIAS.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}</select><div className='grid grid-cols-2 gap-2'><button onClick={() => setNovaDespesa(false)} className='rounded-xl border border-border-subtle py-3 text-sm'>Cancelar</button><button onClick={adicionarDespesa} className='rounded-xl bg-accent py-3 text-sm font-medium text-accent-foreground'>Salvar</button></div></div></div></div>}
+      {novaDespesa && <div className='fixed inset-0 z-40 flex items-center justify-center bg-black/65 p-5 backdrop-blur-sm'><div className='w-full max-w-sm rounded-2xl bg-surface p-5'><div className='mb-4 flex items-center gap-2'><ReceiptText size={18} className='text-accent' /><p className='font-medium'>Nova despesa</p></div><AvisoRascunho rascunho={rascunho} /><div className='flex flex-col gap-3'><input value={descricao} onChange={(e) => setDescricao(e.target.value)} placeholder='Descrição' className='rounded-xl border border-border-subtle bg-background px-3 py-3 outline-none focus:border-accent' /><input type='number' min='0' step='0.01' value={valor} onChange={(e) => setValor(e.target.value)} placeholder='Valor em R$' className='rounded-xl border border-border-subtle bg-background px-3 py-3 outline-none focus:border-accent' /><select value={categoria} onChange={(e) => setCategoria(e.target.value)} className='rounded-xl border border-border-subtle bg-background px-3 py-3 outline-none focus:border-accent'>{CATEGORIAS.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}</select><div className='grid grid-cols-2 gap-2'><button onClick={() => { rascunho.descartar(); setNovaDespesa(false); }} className='rounded-xl border border-border-subtle py-3 text-sm'>Cancelar</button><button onClick={adicionarDespesa} className='rounded-xl bg-accent py-3 text-sm font-medium text-accent-foreground'>Salvar</button></div></div></div></div>}
     </div>
   );
 }

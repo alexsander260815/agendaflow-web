@@ -1,5 +1,7 @@
 "use client";
 
+import AvisoRascunho from "@/components/AvisoRascunho";
+import { useRascunho } from "@/lib/rascunho";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/lib/auth-context";
 import {
@@ -40,6 +42,11 @@ export default function BloqueiosAgendaPage() {
   const [horaFim, setHoraFim] = useState("23:59");
   const [motivo, setMotivo] = useState("");
   const [salvando, setSalvando] = useState(false);
+  const rascunho = useRascunho("bloqueio:novo", {
+    pronto: !carregando,
+    valores: { aberto: mostrarForm, profissionalId, data, horaInicio, horaFim, motivo },
+    aplicar: (v) => { setMostrarForm(v.aberto); setProfissionalId(v.profissionalId); setData(v.data); setHoraInicio(v.horaInicio); setHoraFim(v.horaFim); setMotivo(v.motivo); },
+  });
 
   useEffect(() => {
     if (!perfil) return;
@@ -95,6 +102,7 @@ export default function BloqueiosAgendaPage() {
 
       setMotivo("");
       setMostrarForm(false);
+      rascunho.limpar();
       carregar();
     } finally {
       setSalvando(false);
@@ -114,13 +122,14 @@ export default function BloqueiosAgendaPage() {
           <h1 className="text-2xl font-semibold tracking-tight">Bloqueios de Agenda</h1>
         </div>
         <button
-          onClick={() => setMostrarForm((v) => !v)}
+          onClick={() => { if (mostrarForm) rascunho.descartar(); setMostrarForm(!mostrarForm); }}
           className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-accent-foreground transition-opacity hover:opacity-90"
         >
           {mostrarForm ? "Cancelar" : "Novo bloqueio"}
         </button>
       </div>
 
+      <AvisoRascunho rascunho={rascunho} />
       {mostrarForm && (
         <div className="card-elevated mb-5 rounded-xl bg-surface p-4">
           {souDono && (

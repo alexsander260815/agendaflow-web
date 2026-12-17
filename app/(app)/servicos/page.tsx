@@ -1,5 +1,8 @@
 "use client";
 
+import AvisoRascunho from "@/components/AvisoRascunho";
+import { useRascunho, useTemRascunho } from "@/lib/rascunho";
+import { usePode } from "@/lib/usePode";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Clock, Package, Plus, Scissors, Settings, X } from "lucide-react";
@@ -33,6 +36,7 @@ export default function ServicosPage() {
   const servicosDaAba = servicos.filter((s) => (s.ativo === false) === arquivados);
   const [mostrarNovoPacote, setMostrarNovoPacote] = useState(false);
   const [modoComissaoPacote, setModoComissaoPacote] = useState("FECHAMENTO");
+  const podeAlterar = usePode("editar_servicos");
 
   useEffect(() => {
     if (!perfil) return;
@@ -44,6 +48,8 @@ export default function ServicosPage() {
       })
       .finally(() => setCarregando(false));
   }, [perfil?.id]);
+
+  useTemRascunho("pacote:novo", () => { setAba("pacotes"); setMostrarNovoPacote(true); }, !carregando);
 
   async function handleSelecionarModoComissao(modo: string) {
     if (!perfil) return;
@@ -63,7 +69,7 @@ export default function ServicosPage() {
           <BotaoVoltarInicio />
           <h1 className="text-2xl font-semibold tracking-tight">Serviços</h1>
         </div>
-        {aba === "servicos" ? (
+        {podeAlterar && (aba === "servicos" ? (
           <Link
             href="/servicos/novo"
             className="flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2.5 text-sm font-medium text-accent-foreground transition-opacity hover:opacity-90"
@@ -79,7 +85,7 @@ export default function ServicosPage() {
             <Plus size={16} strokeWidth={2.5} />
             Novo
           </button>
-        ) : null}
+        ) : null)}
       </div>
 
       <div className="mb-5 flex gap-1 rounded-xl bg-surface p-1">
@@ -168,12 +174,12 @@ export default function ServicosPage() {
                       </p>
                     </div>
                   </div>
-                  <button
+                  {podeAlterar && <button
                     onClick={() => handleDeletarPacote(p.id)}
                     className="rounded-lg p-2 text-muted transition-colors hover:bg-danger/10 hover:text-danger"
                   >
                     <X size={16} />
-                  </button>
+                  </button>}
                 </div>
               );
             })}
@@ -270,6 +276,11 @@ function NovoPacoteModal({
   const [servicoId, setServicoId] = useState(servicos[0]?.id ?? "");
   const [quantidade, setQuantidade] = useState("5");
   const [preco, setPreco] = useState("");
+  const rascunho = useRascunho("pacote:novo", {
+    valores: { nome, servicoId, quantidade, preco },
+    aplicar: (v) => { setNome(v.nome); setServicoId(v.servicoId); setQuantidade(v.quantidade); setPreco(v.preco); },
+  });
+  const fechar = () => { rascunho.descartar(); onFechar(); };
 
   async function handleSalvar() {
     if (!nome || !servicoId) return;
@@ -281,6 +292,7 @@ function NovoPacoteModal({
       quantidade_sessoes: parseInt(quantidade) || 1,
       preco: parseFloat(preco) || 0,
     });
+    rascunho.limpar();
     onSalvo();
   }
 
@@ -289,10 +301,11 @@ function NovoPacoteModal({
       <div className="card-elevated w-full max-w-sm rounded-2xl bg-surface p-5">
         <div className="mb-4 flex items-center justify-between">
           <p className="font-medium">Novo Pacote</p>
-          <button onClick={onFechar} className="text-muted hover:text-foreground">
+          <button onClick={fechar} className="text-muted hover:text-foreground">
             <X size={18} />
           </button>
         </div>
+        <AvisoRascunho rascunho={rascunho} />
         <div className="flex flex-col gap-3">
           <input
             value={nome}

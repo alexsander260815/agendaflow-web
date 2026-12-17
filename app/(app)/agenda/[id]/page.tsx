@@ -1,5 +1,7 @@
 "use client";
 
+import AvisoRascunho from "@/components/AvisoRascunho";
+import { useRascunho } from "@/lib/rascunho";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import {
@@ -23,6 +25,7 @@ import {
   X,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
+import { usePode } from "@/lib/usePode";
 import {
   buscarAgendamento,
   atualizarAgendamento,
@@ -111,6 +114,7 @@ function AgendamentoFormInner() {
   const editando = params.id !== "novo";
   const agendamentoId = editando ? params.id : null;
   const usuarioEProfissional = perfil?.papel === "PROFISSIONAL";
+  const podeEditarFinanceiro = usePode("editar_financeiro");
 
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [servicos, setServicos] = useState<Servico[]>([]);
@@ -176,6 +180,26 @@ function AgendamentoFormInner() {
   const statusRef = useRef(false); // trava de duplo toque em Reabrir / Cancelar / Falta / Excluir
   const idNovoRef = useRef<string | null>(null);
   const agendamentoGravadoRef = useRef(false);
+
+  const [idRascunho] = useState(() => crypto.randomUUID());
+  const rascunho = useRascunho(`agendamento:${params.id}`, {
+    pronto: !editando || (comandaCarregada && !!agendamentoAtual && agendamentoAtual.status !== "CONCLUIDO" && (!agendamentoAtual.cliente_id || !!clienteSelecionado)),
+    valores: {
+      c: clienteSelecionado, p: profissionalSelecionadoId, d: dataSelecionada, h: horaSelecionada, o: observacoes, dm: duracaoManual,
+      i: itensComanda, pr: produtosComanda, r: repetir, f: frequenciaRepeticao, q: quantidadeRepeticoes,
+    },
+    aplicar: (v) => {
+      setClienteSelecionado(v.c); setProfissionalSelecionadoId(v.p); setDataSelecionada(v.d); setHoraSelecionada(v.h);
+      setObservacoes(v.o); setDuracaoManual(v.dm); setItensComanda(v.i); setProdutosComanda(v.pr); setRepetir(v.r);
+      setFrequenciaRepeticao(v.f); setQuantidadeRepeticoes(v.q);
+    },
+    id: editando ? undefined : idRascunho,
+    aplicarId: (id) => {
+      idNovoRef.current = id;
+      // Se o envio anterior chegou ao servidor e só a resposta se perdeu, salvar de novo completa o mesmo atendimento.
+      void buscarAgendamento(id).then((ag) => { if (ag) agendamentoGravadoRef.current = true; }, () => undefined);
+    },
+  });
 
   async function handleGerarCobrancaPix() {
     if (!agendamentoAtual?.id || !clienteSelecionado) return;
@@ -588,7 +612,7 @@ function AgendamentoFormInner() {
       const profissionalFinal = usuarioEProfissional ? perfil.id : profissionalSelecionadoId;
       // Em agendamento NOVO, o id é gerado uma única vez: se algo falhar depois de criar o agendamento e o usuário tocar em
       // Salvar de novo, o mesmo agendamento é completado em vez de nascer um segundo (duplicado).
-      if (!agendamentoId && !idNovoRef.current) idNovoRef.current = crypto.randomUUID();
+      if (!agendamentoId && !idNovoRef.current) idNovoRef.current = idRascunho;
       const id = (agendamentoId ?? idNovoRef.current) as string;
       const quantidadeSerie = Math.min(24, Math.max(1, parseInt(quantidadeRepeticoes, 10) || 1));
       const recorrenciaId = !editando && repetir && quantidadeSerie > 1 ? crypto.randomUUID() : null;
@@ -697,11 +721,13 @@ function AgendamentoFormInner() {
           setMensagemRecorrencia(
             `Criado, mas ${puladas.length} data(s) da série não deu pra agendar por conflito de horário: ${puladas.join(", ")}.`
           );
+          rascunho.limpar();
           return;
         }
       }
 
       if (ignorarConflito) registrarAuditoria(perfil.salao_id, perfil.id, "agendar_mesmo_assim", "agendamento", id, null, { sobreposicao: true });
+      rascunho.limpar();
       voltarParaAgenda();
     } catch (e) {
       // Tela desatualizada (comanda concluída/reaberta/estornada em outro lugar): recarrega do banco em vez de gravar por cima.
@@ -780,6 +806,7 @@ function AgendamentoFormInner() {
       }
       setDiasParaRetorno("");
       setMostrarPagamento(false);
+      rascunho.limpar();
       voltarParaAgenda();
     } catch (e) {
       if (e instanceof ErroComanda && e.etapa === "tela_desatualizada" && agendamentoId) void carregarAgendamento(agendamentoId);
@@ -838,6 +865,7 @@ function AgendamentoFormInner() {
     try {
       estornou = await estornarSeConcluida();
       await mudarStatusDoBanco("FALTOU");
+      rascunho.limpar();
       voltarParaAgenda();
     } catch (e) {
       setMensagemErroStatus(mensagemDeStatus(e, estornou, "Não foi possível marcar como falta."));
@@ -863,6 +891,7 @@ function AgendamentoFormInner() {
     try {
       estornou = await estornarSeConcluida();
       await mudarStatusDoBanco("CANCELADO");
+      rascunho.limpar();
       voltarParaAgenda();
     } catch (e) {
       setMensagemErroStatus(mensagemDeStatus(e, estornou, "Não foi possível cancelar o agendamento."));
@@ -913,6 +942,7 @@ function AgendamentoFormInner() {
           status: agendamentoAtual.status,
         });
       }
+      rascunho.limpar();
       voltarParaAgenda();
     } catch (e) {
       setMostrarExclusao(false);
@@ -944,6 +974,7 @@ function AgendamentoFormInner() {
       for (const ag of daSerie) {
         await deletarAgendamentoRepo(ag.id);
       }
+      rascunho.limpar();
       voltarParaAgenda();
     } catch (e) {
       setMostrarExclusaoSerie(false);
@@ -963,6 +994,8 @@ function AgendamentoFormInner() {
         <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">{editando ? "Editar Comanda" : "Nova Comanda"}</h1>
         <p className="mt-1 text-sm text-muted">{editando ? "Atualize os dados do atendimento" : "Agende um atendimento para sua cliente"}</p>
       </div>
+
+      <AvisoRascunho rascunho={rascunho} />
 
       <div className="flex flex-col gap-5">
         <button
@@ -1351,13 +1384,13 @@ function AgendamentoFormInner() {
                 <MessageCircle size={15} /> Enviar confirmação no WhatsApp
               </button>
             )}
-            <button
+            {(agendamentoAtual?.status !== "CONCLUIDO" || podeEditarFinanceiro) && <button
               onClick={() => setMostrarExclusao(true)}
               disabled={alterandoStatus}
               className="flex items-center justify-center gap-1.5 rounded-xl px-4 py-3 text-sm text-danger transition-colors hover:bg-danger/10 disabled:opacity-60"
             >
               <Trash2 size={15} /> Excluir agendamento
-            </button>
+            </button>}
           </>
         )}
       </div>

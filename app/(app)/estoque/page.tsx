@@ -1,5 +1,7 @@
 "use client";
 
+import AvisoRascunho from "@/components/AvisoRascunho";
+import { useApagarRascunho, useRascunho, useTemRascunho } from "@/lib/rascunho";
 import { useEffect, useState } from "react";
 import {
   AlertTriangle,
@@ -65,6 +67,8 @@ export default function EstoquePage() {
   const [produtoEditando, setProdutoEditando] = useState<Produto | null>(null);
   const [produtoMovimentando, setProdutoMovimentando] = useState<Produto | null>(null);
   const [produtoExcluindo, setProdutoExcluindo] = useState<Produto | null>(null);
+  const apagarRascunho = useApagarRascunho();
+  useTemRascunho("produto:novo", () => setMostrarNovoProduto(true), !carregando);
 
   useEffect(() => {
     if (!perfil) return;
@@ -115,12 +119,14 @@ export default function EstoquePage() {
         observacao: "Cadastro inicial",
       });
     }
+    apagarRascunho("produto:novo");
     setMostrarNovoProduto(false);
     carregar();
   }
 
   async function handleEditarProduto(produto: Produto, nome: string, preco: number, minimo: number) {
     await atualizarProduto({ ...produto, nome, preco, minimo });
+    apagarRascunho(`produto:${produto.id}`);
     setProdutoEditando(null);
     carregar();
   }
@@ -146,6 +152,7 @@ export default function EstoquePage() {
       observacao: "",
     });
     setProdutoMovimentando(null);
+    apagarRascunho(`movimentacao:${produto.id}`);
     carregar();
   }
 
@@ -348,6 +355,10 @@ function FormularioProdutoModal({
   const [quantidadeInicial, setQuantidadeInicial] = useState("");
   const [preco, setPreco] = useState(produto ? String(produto.preco) : "");
   const [minimo, setMinimo] = useState(produto ? String(produto.minimo) : "");
+  const rascunho = useRascunho(`produto:${produto?.id ?? "novo"}`, {
+    valores: { nome, quantidadeInicial, preco, minimo },
+    aplicar: (v) => { setNome(v.nome); setQuantidadeInicial(v.quantidadeInicial); setPreco(v.preco); setMinimo(v.minimo); },
+  });
 
   function selecionarTudo(e: React.FocusEvent<HTMLInputElement>) {
     e.target.select();
@@ -358,10 +369,11 @@ function FormularioProdutoModal({
       <div className="card-elevated w-full max-w-sm rounded-2xl bg-surface p-5">
         <div className="mb-4 flex items-center justify-between">
           <p className="font-medium">{titulo}</p>
-          <button onClick={onFechar} className="text-muted hover:text-foreground">
+          <button onClick={() => { rascunho.descartar(); onFechar(); }} className="text-muted hover:text-foreground">
             <X size={18} />
           </button>
         </div>
+        <AvisoRascunho rascunho={rascunho} />
         <div className="flex flex-col gap-3">
           <input
             value={nome}
@@ -425,17 +437,22 @@ function MovimentacaoModal({
 }) {
   const [tipo, setTipo] = useState<TipoMovimentacao>("ENTRADA");
   const [quantidade, setQuantidade] = useState("");
+  const rascunho = useRascunho(`movimentacao:${produto.id}`, {
+    valores: { tipo, quantidade },
+    aplicar: (v) => { setTipo(v.tipo); setQuantidade(v.quantidade); },
+  });
 
   return (
     <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/60 p-5 backdrop-blur-sm">
       <div className="card-elevated w-full max-w-sm rounded-2xl bg-surface p-5">
         <div className="mb-1 flex items-center justify-between">
           <p className="font-medium">{produto.nome}</p>
-          <button onClick={onFechar} className="text-muted hover:text-foreground">
+          <button onClick={() => { rascunho.descartar(); onFechar(); }} className="text-muted hover:text-foreground">
             <X size={18} />
           </button>
         </div>
         <p className="mb-4 text-sm text-muted">Saldo atual: {produto.saldo} {produto.unidade}</p>
+        <AvisoRascunho rascunho={rascunho} />
 
         <div className="mb-3 grid grid-cols-2 gap-2">
           {(["ENTRADA", "VENDA", "CONSUMO", "AJUSTE"] as const).map((t) => (

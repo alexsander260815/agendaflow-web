@@ -1,5 +1,7 @@
 "use client";
 
+import { fecharComissao } from "@/lib/repositories/fechamentoComissaoRepository";
+import { mensagemDeGravacao } from "@/lib/falhaGravacao";
 import { useEffect, useState } from "react";
 import { Check, ChevronDown, ChevronUp } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
@@ -10,9 +12,7 @@ import {
   listarAgendamentos,
   listarClientes,
   listarEquipe,
-  marcarComissaoFechada,
-  salvarFechamentoComissao,
-} from "@/lib/repositories";
+  } from "@/lib/repositories";
 import { profissionaisVisiveisFinanceiro } from "@/lib/permissoes";
 import { registrarAuditoria } from "@/lib/auditoria";
 import Avatar from "@/components/Avatar";
@@ -140,39 +140,22 @@ export default function RelatorioComissoesPage() {
   async function handleFecharComissao(linha: LinhaComissao) {
     if (!perfil) return;
 
-    // Revalida contra o estado atual do banco antes de fechar. A lista que chega
-    // aqui pode vir de uma visão com filtro de data (que propositalmente também
-    // mostra itens já fechados, pra conferência de histórico) — sem essa
-    // revalidação, fechar a partir dessa visão contabilizaria a comissão de novo.
-    const todosItens = await listarAgendamentoServicos(perfil.salao_id);
-    const itensAindaAbertos = todosItens.filter((i) => linha.itemIds.includes(i.id) && !i.comissao_fechada);
-
-    if (itensAindaAbertos.length === 0) {
-      setFechando(null);
-      carregar();
+    // O banco fecha só o que ainda está aberto (a lista pode vir de um filtro que mostra itens já fechados).
+    let fechado;
+    try {
+      fechado = await fecharComissao(linha.profissionalId, linha.itemIds);
+    } catch (e) {
+      window.alert(mensagemDeGravacao(e));
       return;
     }
-
-    const valorRevalidado = itensAindaAbertos.reduce((s, i) => s + i.preco, 0) * (linha.comissaoPercentual / 100);
-    const agora = new Date().toISOString();
-
-    await salvarFechamentoComissao({
-      id: crypto.randomUUID(),
-      salao_id: perfil.salao_id,
-      profissional_id: linha.profissionalId,
-      data_inicio: agora,
-      data_fim: agora,
-      valor_total: valorRevalidado,
-    });
-    for (const item of itensAindaAbertos) {
-      await marcarComissaoFechada(item.id);
+    if (fechado) {
+      registrarAuditoria(perfil.salao_id, perfil.id, "fechar_comissao", "fechamento_comissao", linha.profissionalId, null, {
+        profissional_id: linha.profissionalId,
+        nome: linha.nomeProfissional,
+        valor_comissao: fechado.valorTotal,
+        quantidade_atendimentos: linha.quantidadeAtendimentos,
+      });
     }
-    registrarAuditoria(perfil.salao_id, perfil.id, "fechar_comissao", "fechamento_comissao", linha.profissionalId, null, {
-      profissional_id: linha.profissionalId,
-      nome: linha.nomeProfissional,
-      valor_comissao: valorRevalidado,
-      quantidade_atendimentos: linha.quantidadeAtendimentos,
-    });
     setFechando(null);
     carregar();
   }

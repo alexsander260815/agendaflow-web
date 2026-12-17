@@ -1,10 +1,13 @@
 "use client";
 
+import AvisoRascunho from "@/components/AvisoRascunho";
+import { useRascunho } from "@/lib/rascunho";
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { Cake, ClipboardList, Download, FileSignature, History, Package, Phone, Plus, Trash2, User, X, Archive } from "lucide-react";
 import { mensagemDeGravacao } from "@/lib/falhaGravacao";
 import { useAuth } from "@/lib/auth-context";
+import { usePode } from "@/lib/usePode";
 import { exportarCsvSecoes } from "@/lib/exportar";
 import {
   atualizarCliente,
@@ -39,6 +42,8 @@ const inputClass =
 
 export default function ClienteFormPage() {
   const { perfil } = useAuth();
+  const podeExcluirCliente = usePode("excluir_clientes");
+  const podeFinanceiro = usePode("editar_financeiro");
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const editando = params.id !== "novo";
@@ -59,7 +64,15 @@ export default function ClienteFormPage() {
   const [gravando, setGravando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [ativo, setAtivo] = useState(true);
-  const [idNovo] = useState(() => crypto.randomUUID());
+  const [idNovo, setIdNovo] = useState(() => crypto.randomUUID());
+  const [carregado, setCarregado] = useState(!editando);
+  const rascunho = useRascunho(`cliente:${params.id}`, {
+    pronto: carregado,
+    valores: { nome, telefone, observacoes, aniversario },
+    aplicar: (v) => { setNome(v.nome); setTelefone(v.telefone); setObservacoes(v.observacoes); setAniversario(v.aniversario); },
+    id: editando ? undefined : idNovo,
+    aplicarId: setIdNovo,
+  });
 
   useEffect(() => {
     if (!perfil) return;
@@ -71,6 +84,7 @@ export default function ClienteFormPage() {
           setObservacoes(c.observacoes);
           setAniversario(c.aniversario ?? "");
           setAtivo(c.ativo !== false);
+          setCarregado(true);
         }
       });
       listarClientePacotesPorCliente(clienteId).then(setPacotesDoCliente);
@@ -148,6 +162,7 @@ export default function ClienteFormPage() {
     await gravar(async () => {
       if (editando && clienteId) await atualizarCliente(clienteId, dados);
       else await salvarCliente(dados);
+      rascunho.limpar();
     }, "/clientes");
   }
 
@@ -264,15 +279,17 @@ export default function ClienteFormPage() {
             >
               <Download size={15} /> Exportar dados
             </button>
-            <button
+            {podeExcluirCliente && <button
               onClick={() => setMostrarConfirmacaoExclusao(true)}
               className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm text-danger transition-colors hover:bg-danger/10"
             >
               <Archive size={15} /> {ativo ? "Arquivar" : "Reativar"}
-            </button>
+            </button>}
           </div>
         )}
       </div>
+
+      <AvisoRascunho rascunho={rascunho} />
 
       <div className="flex flex-col gap-4">
         <div className="flex flex-col gap-1.5">
@@ -355,24 +372,24 @@ export default function ClienteFormPage() {
                       <span className="rounded-full bg-accent/12 px-2.5 py-1 text-xs font-medium text-accent">
                         {p.quantidade_restante} restante(s)
                       </span>
-                      <button
+                      {podeFinanceiro && <button
                         onClick={() => setPacoteParaExcluir(p)}
                         aria-label={`Excluir pacote ${p.nome_pacote}`}
                         className="rounded-lg p-1.5 text-muted transition-colors hover:bg-danger/10 hover:text-danger"
                       >
                         <Trash2 size={15} />
-                      </button>
+                      </button>}
                     </div>
                   </div>
                 ))}
               </div>
             )}
-            <button
+            {podeFinanceiro && <button
               onClick={() => setMostrarSeletorPacote(true)}
               className="flex items-center justify-center gap-1.5 rounded-xl border border-border-subtle px-4 py-2.5 text-sm transition-colors hover:bg-surface"
             >
               <Plus size={15} /> Adicionar Pacote
-            </button>
+            </button>}
 
             <div className="mt-3 flex items-center gap-2">
               <History size={16} className="text-accent" />

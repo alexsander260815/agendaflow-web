@@ -19,12 +19,8 @@ function gerarCodigo(): string {
 }
 
 export async function buscarConvitePorCodigo(codigo: string): Promise<Convite | null> {
-  const { data, error } = await supabase
-    .from("convites")
-    .select("*")
-    .eq("codigo", codigo)
-    .eq("usado", false)
-    .maybeSingle();
+  // Só quem tem o código consulta o convite (migration 0039): a tabela não é mais legível por fora.
+  const { data, error } = await supabase.rpc("buscar_convite", { p_codigo: codigo }).maybeSingle();
   if (error) throw error;
   return data as Convite | null;
 }

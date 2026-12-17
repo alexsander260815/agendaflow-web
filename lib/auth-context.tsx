@@ -1,5 +1,6 @@
 "use client";
 
+import { apagarTodosOsRascunhos } from "@/lib/rascunhoRegras";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { buscarPerfil } from "@/lib/repositories/perfilRepository";
@@ -170,6 +171,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   async function logout() {
+    // Sair da conta é pedido expresso: os rascunhos deste navegador não ficam para quem usar depois.
+    try { apagarTodosOsRascunhos(localStorage); } catch {}
     await supabase.auth.signOut();
     setPerfil(null);
     setMostrarFinanceiro(false);

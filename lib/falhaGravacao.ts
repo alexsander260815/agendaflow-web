@@ -7,6 +7,8 @@ export function mensagemDeGravacao(erro: unknown): string {
   if (texto.includes("failed to fetch") || texto.includes("networkerror") || texto.includes("load failed")) {
     return "Sem conexão com a internet. O servidor não confirmou a gravação. O que você digitou continua na tela: tente novamente.";
   }
+  const recusa = /sem permissão para [^.]+\./.exec(texto);
+  if (recusa) return `Você não tem ${recusa[0].slice(4)} Nada foi alterado.`;
   if (texto.includes("row-level security")) return "O servidor não permitiu esta alteração para o seu usuário.";
   return "Não foi possível confirmar a gravação. O que você digitou continua na tela: tente novamente.";
 }
