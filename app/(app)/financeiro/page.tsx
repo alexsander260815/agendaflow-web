@@ -1,5 +1,6 @@
 "use client";
 
+import { contaNoFaturamento } from "@/lib/faturamento";
 import { useEffect, useState } from "react";
 import Link from 'next/link';
 import { BarChart3, ChevronDown, Wallet } from "lucide-react";
@@ -99,7 +100,7 @@ export default function FinanceiroPage() {
       const [inicio, fim] = calcularIntervalo(periodo);
 
       let concluidos = todosAgendamentos.filter(
-        (a) => a.status === "CONCLUIDO" && converterIsoParaMillis(a.data_hora) >= inicio && converterIsoParaMillis(a.data_hora) <= fim
+        (a) => contaNoFaturamento(a) && converterIsoParaMillis(a.data_hora) >= inicio && converterIsoParaMillis(a.data_hora) <= fim
       );
 
       if (permitidos !== null) {

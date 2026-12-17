@@ -112,6 +112,8 @@ export interface ClientePacote {
 export type StatusAgendamento = "AGENDADO" | "CONFIRMADO" | "CONCLUIDO" | "FALTOU" | "CANCELADO";
 
 export interface Agendamento {
+  /** Preenchido pelo banco enquanto um concluído está reaberto para correção (0040). */
+  reaberto_em?: string | null;
   id: string;
   salao_id: string;
   cliente_id: string;

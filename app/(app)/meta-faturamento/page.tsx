@@ -1,5 +1,6 @@
 'use client';
 
+import { contaNoFaturamento } from "@/lib/faturamento";
 import { useEffect, useMemo, useState } from 'react';
 import { Target, TrendingUp, Users } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
@@ -56,7 +57,7 @@ function VisaoSalao() {
       const receitasAvulsas = visiveis === null ? await listarReceitasAvulsas(perfil.salao_id) : [];
       const inicioMes = inicioDoMes();
       const concluidos = agendamentos.filter((ag) =>
-        ag.status === 'CONCLUIDO' &&
+        contaNoFaturamento(ag) &&
         new Date(ag.data_hora).getTime() >= inicioMes &&
         (visiveis === null || (ag.profissional_id && visiveis.includes(ag.profissional_id)))
       );
@@ -154,7 +155,7 @@ function VisaoPessoal({ perfil }: { perfil: Perfil }) {
       ]);
       const inicioMes = inicioDoMes();
       const meus = agendamentos.filter((ag) =>
-        ag.status === 'CONCLUIDO' &&
+        contaNoFaturamento(ag) &&
         ag.profissional_id === perfil.id &&
         new Date(ag.data_hora).getTime() >= inicioMes
       );

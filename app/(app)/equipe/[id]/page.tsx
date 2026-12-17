@@ -1,5 +1,7 @@
 "use client";
 
+import { consultarReabertura, definirReabertura } from "@/lib/repositories/reaberturaRepository";
+import { mensagemDeGravacao } from "@/lib/falhaGravacao";
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { CalendarDays, Clock, Percent, Trash2, Wallet } from "lucide-react";
@@ -47,6 +49,12 @@ export default function GerenciarPermissoesPage() {
   const [financeiroVeDono, setFinanceiroVeDono] = useState(false);
   const [permissoesIndividuais, setPermissoesIndividuais] = useState<PermissaoVisualizacao[]>([]);
   const [atendeClientes, setAtendeClientes] = useState(false);
+  const [podeReabrir, setPodeReabrir] = useState<boolean | null>(null);
+  useEffect(() => { consultarReabertura(pessoaId).then(setPodeReabrir).catch(() => setPodeReabrir(null)); }, [pessoaId]);
+  async function handleAlternarReabertura(valor: boolean) {
+    try { await definirReabertura(pessoaId, valor); setPodeReabrir(valor); }
+    catch (e) { window.alert(mensagemDeGravacao(e)); }
+  }
   const [comissao, setComissao] = useState("");
   const [horarios, setHorarios] = useState<HorarioFuncionamento[]>([]);
 
@@ -378,6 +386,16 @@ export default function GerenciarPermissoesPage() {
           </div>
           <Toggle valor={atendeClientes} onMudar={handleAlternarAtendeClientes} />
         </div>
+
+        {podeReabrir !== null && (
+          <div className="card-elevated flex items-center justify-between gap-4 rounded-2xl bg-surface p-4">
+            <div>
+              <p className="text-sm font-medium">Reabrir atendimentos concluídos</p>
+              <p className="mt-0.5 text-xs text-muted">Exige motivo e fica registrado.</p>
+            </div>
+            <Toggle valor={podeReabrir} onMudar={handleAlternarReabertura} />
+          </div>
+        )}
 
         {/* Horário de trabalho */}
         <div className="card-elevated rounded-2xl bg-surface p-4">

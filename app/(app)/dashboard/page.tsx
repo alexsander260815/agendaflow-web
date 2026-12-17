@@ -1,5 +1,6 @@
 "use client";
 
+import { contaNoFaturamento } from "@/lib/faturamento";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
@@ -115,7 +116,7 @@ export default function DashboardPage() {
       const [mesInicio, mesFim] = intervaloDoMes();
 
       const concluidos = todosAgendamentos.filter(
-        (a) => a.status === "CONCLUIDO" && permitidoFinanceiro(a.profissional_id)
+        (a) => contaNoFaturamento(a) && permitidoFinanceiro(a.profissional_id)
       );
 
       // Itens cobertos por pacote já entraram como receita na venda — contar

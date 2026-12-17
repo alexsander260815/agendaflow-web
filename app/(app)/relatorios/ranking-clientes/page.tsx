@@ -1,5 +1,6 @@
 'use client';
 
+import { contaNoFaturamento } from "@/lib/faturamento";
 import { useEffect, useMemo, useState } from 'react';
 import { Award, CalendarRange, Flame, Trophy } from 'lucide-react';
 import { RelatorioHeader } from '@/components/RelatorioHeader';
@@ -47,7 +48,7 @@ export default function RankingClientesPage() {
       inicio.setHours(0, 0, 0, 0);
       const concluidos = agendamentos.filter((ag) => {
         const data = new Date(ag.data_hora);
-        return ag.status === 'CONCLUIDO' && data >= inicio && data <= fim && (visiveis === null || !!ag.profissional_id && visiveis.includes(ag.profissional_id));
+        return contaNoFaturamento(ag) && data >= inicio && data <= fim && (visiveis === null || !!ag.profissional_id && visiveis.includes(ag.profissional_id));
       });
       const precos = new Map<string, number>();
       itens.forEach((item) => precos.set(item.agendamento_id, (precos.get(item.agendamento_id) ?? 0) + item.preco));

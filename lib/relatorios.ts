@@ -1,5 +1,6 @@
 // Lógica compartilhada dos relatórios de Receita por Profissional/Serviço/Dia
 // (mirror de ReceitasViewModel.kt — os 3 relatórios usam a mesma base de dados).
+import { contaNoFaturamento } from "@/lib/faturamento";
 import {
   listarAgendamentoServicos,
   listarAgendamentos,
@@ -57,7 +58,7 @@ export async function carregarReceitas(perfil: Perfil, periodo: PeriodoRapido): 
   const [inicio, fim] = intervaloPeriodoRapido(periodo);
 
   let base = agendamentos.filter(
-    (a) => a.status === "CONCLUIDO" && converterIsoParaMillis(a.data_hora) >= inicio && converterIsoParaMillis(a.data_hora) <= fim
+    (a) => contaNoFaturamento(a) && converterIsoParaMillis(a.data_hora) >= inicio && converterIsoParaMillis(a.data_hora) <= fim
   );
   if (permitidos !== null) {
     base = base.filter((a) => a.profissional_id !== null && permitidos.includes(a.profissional_id));

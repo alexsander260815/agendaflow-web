@@ -1,5 +1,6 @@
 'use client';
 
+import { contaNoFaturamento } from "@/lib/faturamento";
 import AvisoRascunho from "@/components/AvisoRascunho";
 import { useRascunho } from "@/lib/rascunho";
 import { usePode } from '@/lib/usePode';
@@ -72,7 +73,7 @@ export default function GestaoFinanceiraPage() {
   const precos = useMemo(() => { const mapa = new Map<string, number>(); itens.forEach((item) => { if (item.cliente_pacote_id) return; mapa.set(item.agendamento_id, (mapa.get(item.agendamento_id) ?? 0) + item.preco); }); return mapa; }, [itens]);
   const equipeMap = useMemo(() => new Map(equipe.map((p) => [p.id, p])), [equipe]);
   const clientesMap = useMemo(() => new Map(clientes.map((c) => [c.id, c])), [clientes]);
-  const agendamentosVisiveis = useMemo(() => agendamentos.filter((ag) => ag.status === 'CONCLUIDO' && (visiveis === null || !!ag.profissional_id && visiveis.includes(ag.profissional_id))), [agendamentos, visiveis]);
+  const agendamentosVisiveis = useMemo(() => agendamentos.filter((ag) => contaNoFaturamento(ag) && (visiveis === null || !!ag.profissional_id && visiveis.includes(ag.profissional_id))), [agendamentos, visiveis]);
   const intervalo: [Date, Date] = aba === 'SEMANA' ? intervaloSemana(referencia) : aba === 'MES' || aba === 'DRE' ? intervaloMes(referencia) : [inicioDia(referencia), fimDia(referencia)];
   const agsPeriodo = agendamentosVisiveis.filter((ag) => { const data = new Date(ag.data_hora); return data >= intervalo[0] && data <= intervalo[1]; });
   const despesasPeriodo = visiveis === null ? despesas.filter((d) => { const data = new Date(d.data_despesa); return data >= intervalo[0] && data <= intervalo[1]; }) : [];

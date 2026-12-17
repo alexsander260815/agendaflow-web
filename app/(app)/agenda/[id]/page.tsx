@@ -24,6 +24,9 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { HistoricoDoAtendimento, PedirMotivo } from "@/components/ReaberturaDoAtendimento";
+import { excluirConcluido, reabrirConcluido } from "@/lib/repositories/reaberturaRepository";
+import { mensagemDeGravacao } from "@/lib/falhaGravacao";
 import { useAuth } from "@/lib/auth-context";
 import { usePode } from "@/lib/usePode";
 import {
@@ -115,6 +118,8 @@ function AgendamentoFormInner() {
   const agendamentoId = editando ? params.id : null;
   const usuarioEProfissional = perfil?.papel === "PROFISSIONAL";
   const podeEditarFinanceiro = usePode("editar_financeiro");
+  const podeReabrir = usePode("reabrir_atendimento");
+  const [pedirMotivo, setPedirMotivo] = useState<"REABRIR" | "EXCLUIR" | null>(null);
 
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [servicos, setServicos] = useState<Servico[]>([]);
@@ -902,6 +907,30 @@ function AgendamentoFormInner() {
     }
   }
 
+  // Concluído: uma única operação no banco, que confere a permissão antes de devolver qualquer coisa.
+  async function handleControlado(acao: "REABRIR" | "EXCLUIR", motivo: string) {
+    if (!agendamentoId || statusRef.current) return;
+    statusRef.current = true;
+    setPedirMotivo(null);
+    setAlterandoStatus(true);
+    setMensagemErroStatus(null);
+    try {
+      if (acao === "REABRIR") {
+        await reabrirConcluido(agendamentoId, motivo);
+        await carregarAgendamento(agendamentoId);
+      } else {
+        await excluirConcluido(agendamentoId, motivo);
+        rascunho.limpar();
+        voltarParaAgenda();
+      }
+    } catch (e) {
+      setMensagemErroStatus(mensagemDeGravacao(e));
+    } finally {
+      statusRef.current = false;
+      setAlterandoStatus(false);
+    }
+  }
+
   async function handleReabrir() {
     if (!agendamentoId || statusRef.current) return;
     statusRef.current = true;
@@ -997,7 +1026,8 @@ function AgendamentoFormInner() {
 
       <AvisoRascunho rascunho={rascunho} />
 
-      <div className="flex flex-col gap-5">
+      {/* Enquanto o atendimento não chega do servidor, nada é editável: o que fosse digitado seria sobrescrito. */}
+      <div className="flex flex-col gap-5" inert={editando && !agendamentoAtual}>
         <button
           onClick={() => setMostrarSeletorCliente(true)}
           className={`card-elevated flex items-center gap-4 rounded-2xl border border-border-subtle bg-surface p-5 text-left transition-colors hover:border-accent/50 ${clienteSelecionado ? "" : "text-muted"}`}
@@ -1328,7 +1358,14 @@ function AgendamentoFormInner() {
             {mensagemErroStatus && (
               <p className="rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">{mensagemErroStatus}</p>
             )}
-            {(agendamentoAtual.status === "AGENDADO" || agendamentoAtual.status === "CONFIRMADO") && (
+            {agendamentoAtual.reaberto_em && (
+              <p className="rounded-lg bg-warning/10 px-3 py-2 text-sm text-warning">
+                Atendimento reaberto para correção. O pagamento recebido continua no faturamento; reabrir não devolve dinheiro.
+                Cancelar ou marcar falta tira o valor do faturamento.
+              </p>
+            )}
+            <HistoricoDoAtendimento id={agendamentoAtual.id} versao={`${agendamentoAtual.status}${agendamentoAtual.reaberto_em ?? ""}`} />
+            {(agendamentoAtual.status === "AGENDADO" || agendamentoAtual.status === "CONFIRMADO") && (!agendamentoAtual.reaberto_em || podeReabrir) && (
               <>
                 {agendamentoAtual.status === "AGENDADO" && (
                   <button
@@ -1365,11 +1402,11 @@ function AgendamentoFormInner() {
                 </button>
               </>
             )}
-            {(agendamentoAtual.status === "CONCLUIDO" ||
+            {((agendamentoAtual.status === "CONCLUIDO" && podeReabrir) ||
               agendamentoAtual.status === "FALTOU" ||
               agendamentoAtual.status === "CANCELADO") && (
               <button
-                onClick={handleReabrir}
+                onClick={agendamentoAtual.status === "CONCLUIDO" ? () => setPedirMotivo("REABRIR") : handleReabrir}
                 disabled={alterandoStatus}
                 className="flex items-center justify-center gap-1.5 rounded-xl border border-border-subtle px-4 py-3 text-sm transition-colors hover:bg-surface disabled:opacity-60"
               >
@@ -1384,8 +1421,8 @@ function AgendamentoFormInner() {
                 <MessageCircle size={15} /> Enviar confirmação no WhatsApp
               </button>
             )}
-            {(agendamentoAtual?.status !== "CONCLUIDO" || podeEditarFinanceiro) && <button
-              onClick={() => setMostrarExclusao(true)}
+            {((agendamentoAtual.status !== "CONCLUIDO" && !agendamentoAtual.reaberto_em) || podeEditarFinanceiro) && <button
+              onClick={() => (agendamentoAtual.status === "CONCLUIDO" || agendamentoAtual.reaberto_em ? setPedirMotivo("EXCLUIR") : setMostrarExclusao(true))}
               disabled={alterandoStatus}
               className="flex items-center justify-center gap-1.5 rounded-xl px-4 py-3 text-sm text-danger transition-colors hover:bg-danger/10 disabled:opacity-60"
             >
@@ -1606,6 +1643,10 @@ function AgendamentoFormInner() {
             </div>
           </div>
         </div>
+      )}
+
+      {pedirMotivo && (
+        <PedirMotivo acao={pedirMotivo} ocupado={alterandoStatus} onVoltar={() => setPedirMotivo(null)} onConfirmar={(m) => handleControlado(pedirMotivo, m)} />
       )}
 
       {mostrarExclusaoSerie && (
