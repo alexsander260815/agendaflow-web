@@ -193,8 +193,8 @@ function AgendaPageInner() {
         const d = new Date(millis);
         return {
           id: a.id,
-          nomeCliente: cacheClientes.get(a.cliente_id) ?? "Cliente desconhecido",
-          nomesServicos: itens.length ? itens.map((i) => i.nome_servico).join(", ") : "Sem serviços",
+          nomeCliente: a.detalhes_ocultos ? "Ocupado" : cacheClientes.get(a.cliente_id) ?? "Cliente desconhecido",
+          nomesServicos: a.detalhes_ocultos ? "" : itens.length ? itens.map((i) => i.nome_servico).join(", ") : "Sem serviços",
           inicioMinutosDoDia: d.getHours() * 60 + d.getMinutes(),
           duracaoMinutos: duracaoTotal,
           status: a.status,

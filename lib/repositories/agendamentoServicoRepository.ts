@@ -3,29 +3,22 @@ import { AgendamentoServico } from "@/lib/types";
 import { buscarTodos } from "../paginacao";
 
 export async function listarAgendamentoServicos(salaoId: string): Promise<AgendamentoServico[]> {
-  return buscarTodos<AgendamentoServico>(supabase, "agendamento_servicos", { salao_id: salaoId });
+  return buscarTodos<AgendamentoServico>(supabase, "agenda_itens", { salao_id: salaoId });
 }
 
 export async function listarItensPorAgendamento(agendamentoId: string): Promise<AgendamentoServico[]> {
   const { data, error } = await supabase
-    .from("agendamento_servicos")
+    .from("agenda_itens")
     .select("*")
     .eq("agendamento_id", agendamentoId);
   if (error) throw error;
   return data as AgendamentoServico[];
 }
 
+/** Uma operação só no banco: ou grava a comanda inteira ou nada. Preços que a pessoa não pode ver são mantidos pelo servidor. */
 export async function salvarItensComanda(agendamentoId: string, itens: AgendamentoServico[]): Promise<void> {
-  const { error: erroDelete } = await supabase
-    .from("agendamento_servicos")
-    .delete()
-    .eq("agendamento_id", agendamentoId);
-  if (erroDelete) throw erroDelete;
-
-  if (itens.length > 0) {
-    const { error: erroInsert } = await supabase.from("agendamento_servicos").insert(itens);
-    if (erroInsert) throw erroInsert;
-  }
+  const { error } = await supabase.rpc("salvar_itens_agendamento", { p_agendamento_id: agendamentoId, p_itens: itens });
+  if (error) throw error;
 }
 
 export async function marcarComoDescontado(itemId: string): Promise<void> {

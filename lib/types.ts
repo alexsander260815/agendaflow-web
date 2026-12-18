@@ -134,6 +134,10 @@ export interface Agendamento {
   sinal_chave_pix?: string | null;
   sinal_nome_beneficiario?: string | null;
   sinal_cidade?: string | null;
+  /** Só na leitura (0044). */
+  valor_oculto?: boolean;
+  detalhes_ocultos?: boolean;
+  transferido_por?: string[];
   recorrencia_id?: string | null; // agrupa ocorrências geradas juntas por um agendamento recorrente
 }
 
@@ -147,6 +151,7 @@ export interface AgendamentoServico {
   cliente_pacote_id: string | null;
   pacote_descontado: boolean;
   comissao_fechada: boolean;
+  valor_oculto?: boolean;
 }
 
 export interface RetornoCliente {
@@ -217,6 +222,7 @@ export interface Produto {
 }
 
 export interface ProdutoComanda {
+  valor_oculto?: boolean;
   id: string;
   salao_id: string;
   agendamento_id: string;

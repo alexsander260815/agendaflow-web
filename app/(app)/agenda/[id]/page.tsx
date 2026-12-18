@@ -122,6 +122,7 @@ function AgendamentoFormInner() {
   const podeAlterarPreco = usePode("alterar_precos");
   const podeDesconto = usePode("conceder_desconto");
   const podePrecoColegas = usePode("alterar_precos_colegas");
+  const podeTransferir = usePode("transferir_agendamentos");
   const [editaveis, setEditaveis] = useState<string[] | null>([]);
   useEffect(() => { if (perfil) profissionaisEditaveis(perfil).then(setEditaveis, () => setEditaveis([perfil.id])); }, [perfil]);
   const [pedirMotivo, setPedirMotivo] = useState<"REABRIR" | "EXCLUIR" | null>(null);
@@ -1027,10 +1028,14 @@ function AgendamentoFormInner() {
   const podeSalvar = clienteSelecionado !== null && itensComanda.length > 0 && comandaCarregada;
   const donoDaAgenda = agendamentoAtual?.profissional_id ?? null;
   // Reabrir tem permissão própria: não fica preso à agenda que a pessoa edita.
-  const somenteLeitura = !!donoDaAgenda && editaveis !== null && !editaveis.includes(donoDaAgenda)
-    && !(podeReabrir && (agendamentoAtual?.status === "CONCLUIDO" || !!agendamentoAtual?.reaberto_em));
-  const profissionalDoPreco = donoDaAgenda ?? profissionalSelecionadoId;
-  const podeMudarPreco = (podeAlterarPreco || podeDesconto) && (!profissionalDoPreco || profissionalDoPreco === perfil?.id || podePrecoColegas);
+  const somenteLeitura = !!agendamentoAtual?.detalhes_ocultos || (!!donoDaAgenda && editaveis !== null && !editaveis.includes(donoDaAgenda)
+    && !(podeReabrir && (agendamentoAtual?.status === "CONCLUIDO" || !!agendamentoAtual?.reaberto_em)));
+  const valorOculto = !!agendamentoAtual?.valor_oculto;
+  const dinheiro = (valor: number) => (valorOculto ? "Valor oculto" : formatarMoeda(valor));
+  // Quem puxou o atendimento de um colega continua tratando os preços como de colega (o servidor garante).
+  const atendimentoDeColega = (!!profissionalDoPrecoBase() && profissionalDoPrecoBase() !== perfil?.id) || !!agendamentoAtual?.transferido_por?.includes(perfil?.id ?? "");
+  function profissionalDoPrecoBase() { return donoDaAgenda ?? profissionalSelecionadoId; }
+  const podeMudarPreco = !valorOculto && (podeAlterarPreco || podeDesconto) && (!atendimentoDeColega || podePrecoColegas);
   const profissionalSelecionado = equipe.find((profissional) => profissional.id === profissionalSelecionadoId) ?? null;
 
   return (
@@ -1067,6 +1072,7 @@ function AgendamentoFormInner() {
               <select
                 value={profissionalSelecionadoId ?? ""}
                 onChange={(e) => setProfissionalSelecionadoId(e.target.value || null)}
+                disabled={!!donoDaAgenda && !podeTransferir}
                 className="w-full bg-transparent font-semibold outline-none"
               >
                 <option value="" className="bg-surface">
@@ -1231,7 +1237,7 @@ function AgendamentoFormInner() {
                     </div>
                   ) :
                     !podeMudarPreco ? (
-                      <p className="mt-0.5 text-xs text-muted">{formatarMoeda(item.precoCobrado)}</p>
+                      <p className="mt-0.5 text-xs text-muted">{dinheiro(item.precoCobrado)}</p>
                     ) : (
                     <button
                       onClick={() => {
@@ -1284,10 +1290,10 @@ function AgendamentoFormInner() {
                   <div className="flex items-center justify-between gap-2">
                     <p className="truncate text-sm font-medium">{item.nome_produto}</p>
                     <p className="shrink-0 text-sm font-semibold tabular-nums">
-                      {formatarMoeda(item.preco_unitario * item.quantidade)}
+                      {dinheiro(item.preco_unitario * item.quantidade)}
                     </p>
                   </div>
-                  <p className="text-xs text-muted">{formatarMoeda(item.preco_unitario)} por unidade</p>
+                  <p className="text-xs text-muted">{valorOculto ? "" : `${formatarMoeda(item.preco_unitario)} por unidade`}</p>
                 </div>
                 {item.estoque_baixado ? (
                   <span className="rounded-full bg-success/10 px-2 py-1 text-[11px] font-medium text-success">Vendido</span>
@@ -1312,11 +1318,11 @@ function AgendamentoFormInner() {
         </button>
 
         <div className="card-elevated rounded-2xl border border-accent/25 bg-surface p-4">
-          <div className="flex items-center justify-between text-sm text-muted"><span>Serviços</span><span className="tabular-nums">{formatarMoeda(totalServicos)}</span></div>
-          <div className="mt-1.5 flex items-center justify-between text-sm text-muted"><span>Produtos</span><span className="tabular-nums">{formatarMoeda(totalProdutos)}</span></div>
+          <div className="flex items-center justify-between text-sm text-muted"><span>Serviços</span><span className="tabular-nums">{dinheiro(totalServicos)}</span></div>
+          <div className="mt-1.5 flex items-center justify-between text-sm text-muted"><span>Produtos</span><span className="tabular-nums">{dinheiro(totalProdutos)}</span></div>
           <div className="mt-3 flex items-center justify-between border-t border-border-subtle pt-3">
             <span className="font-semibold">Total da comanda</span>
-            <span className="text-2xl font-bold tabular-nums text-accent">{formatarMoeda(total)}</span>
+            <span className="text-2xl font-bold tabular-nums text-accent">{dinheiro(total)}</span>
           </div>
         </div>
 
@@ -1347,7 +1353,7 @@ function AgendamentoFormInner() {
                   <Landmark size={20} className='mt-0.5 shrink-0 text-warning' />
                   <div className='flex-1'>
                     <p className='font-medium text-warning'>Sinal aguardando confirmação</p>
-                    <p className='mt-1 text-sm'>Valor: {formatarMoeda(agendamentoAtual.sinal_valor ?? 0)}</p>
+                    <p className='mt-1 text-sm'>Valor: {dinheiro(agendamentoAtual.sinal_valor ?? 0)}</p>
                     <p className='text-xs text-muted'>Recebedor: {agendamentoAtual.sinal_nome_beneficiario || (agendamentoAtual.sinal_destino === 'PROFISSIONAL' ? 'Profissional' : 'Salão')}</p>
                     <button onClick={handleConfirmarSinal} disabled={confirmandoSinal} className='mt-3 rounded-xl bg-warning px-4 py-2.5 text-sm font-medium text-warning-foreground disabled:opacity-60'>
                       {confirmandoSinal ? 'Confirmando...' : 'Confirmar sinal recebido'}
@@ -1358,7 +1364,7 @@ function AgendamentoFormInner() {
             )}
             {agendamentoAtual.sinal_status === 'CONFIRMADO' && (
               <div className='flex items-center gap-2 rounded-xl bg-success/10 px-4 py-3 text-sm text-success'>
-                <Check size={17} /> Sinal de {formatarMoeda(agendamentoAtual.sinal_valor ?? 0)} confirmado
+                <Check size={17} /> Sinal de {dinheiro(agendamentoAtual.sinal_valor ?? 0)} confirmado
               </div>
             )}
             {(!agendamentoAtual.sinal_status || agendamentoAtual.sinal_status === 'NAO_APLICAVEL') &&

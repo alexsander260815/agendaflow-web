@@ -1,10 +1,9 @@
 import { supabase } from "@/lib/supabase";
 import { ProdutoComanda } from "@/lib/types";
-import { montarLinhasProdutos } from "@/lib/comandaFluxo";
 
 export async function listarProdutosDaComanda(agendamentoId: string): Promise<ProdutoComanda[]> {
   const { data, error } = await supabase
-    .from("agendamento_produtos")
+    .from("agenda_produtos")
     .select("*")
     .eq("agendamento_id", agendamentoId)
     .order("criado_em", { ascending: true });
@@ -12,24 +11,13 @@ export async function listarProdutosDaComanda(agendamentoId: string): Promise<Pr
   return data as ProdutoComanda[];
 }
 
+/** Troca, numa transação, as linhas ainda não vendidas (a mesma função do Android). */
 export async function salvarProdutosDaComanda(
   agendamentoId: string,
-  salaoId: string,
+  _salaoId: string,
   produtos: Omit<ProdutoComanda, "id" | "salao_id" | "agendamento_id" | "estoque_baixado">[]
 ): Promise<void> {
-  const { error: erroDelete } = await supabase
-    .from("agendamento_produtos")
-    .delete()
-    .eq("agendamento_id", agendamentoId)
-    .eq("estoque_baixado", false);
-  if (erroDelete) throw erroDelete;
-
-  if (!produtos.length) return;
-  // Linhas com TODAS as colunas obrigatórias preenchidas (inclusive criado_em). `defaultToNull: false` é uma segunda proteção:
-  // no INSERT em lote o supabase-js, por padrão, grava NULL em coluna ausente em vez de usar o DEFAULT da coluna.
-  const { error } = await supabase
-    .from("agendamento_produtos")
-    .insert(montarLinhasProdutos(agendamentoId, salaoId, produtos, () => crypto.randomUUID()), { defaultToNull: false });
+  const { error } = await supabase.rpc("salvar_produtos_agendamento", { p_agendamento_id: agendamentoId, p_produtos: produtos });
   if (error) throw error;
 }
 
